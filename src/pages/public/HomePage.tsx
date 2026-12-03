@@ -571,11 +571,7 @@ export default function HomePage() {
               </Link>
               <Link
                 to="/register"
-                className={buttonClasses(
-                  'outline',
-                  'lg',
-                  'border-white/20 bg-white/5 text-white backdrop-blur hover:border-white/30 hover:bg-white/10 hover:text-white',
-                )}
+                className={buttonClasses('onDark', 'lg')}
               >
                 Create an account
               </Link>

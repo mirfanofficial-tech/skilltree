@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import clsx from 'clsx';
 import { Loader2 } from 'lucide-react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'onDark';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const base =
@@ -18,6 +18,8 @@ const variants: Record<ButtonVariant, string> = {
   ghost:
     'text-ink-600 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-ink-900 dark:hover:text-white',
   danger: 'bg-rose-600 text-white shadow-sm hover:bg-rose-700 active:bg-rose-800',
+  // Outline button for dark panels, which stay dark in both themes.
+  onDark: 'border border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20',
 };
 
 const sizes: Record<ButtonSize, string> = {

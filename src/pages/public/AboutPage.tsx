@@ -299,7 +299,7 @@ export default function AboutPage() {
             <Link to="/packages" className={buttonClasses('secondary', 'md', 'bg-brand-50 text-brand-700 hover:bg-brand-100')}>
               Browse packages <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link to="/register" className={buttonClasses('outline', 'md', 'border-white/30 bg-white/10 text-white hover:bg-white/20')}>
+            <Link to="/register" className={buttonClasses('onDark', 'md')}>
               Join SkillTree
             </Link>
           </div>
