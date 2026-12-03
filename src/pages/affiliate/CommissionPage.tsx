@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { PageHeader, StatCard } from '@/components/ui/Misc';
 import { ErrorState, PageLoading } from '@/components/ui/States';
+import { useCurrency } from '@/hooks/useCurrency';
 import type { Package } from '@/types';
 import { formatCurrency } from '@/utils/format';
 
@@ -18,7 +19,7 @@ export default function CommissionPage() {
     queryFn: () => catalogService.packages({ pageSize: 100 }),
   });
   const rows = packages.data?.items ?? [];
-  const currency = rows[0]?.currency ?? 'PKR';
+  const currency = useCurrency();
   const earnings = me.data?.earnings ?? { pending: 0, approved: 0, paid: 0, total: 0 };
 
   const columns: Column<Package>[] = [

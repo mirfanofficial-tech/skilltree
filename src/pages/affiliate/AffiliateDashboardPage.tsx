@@ -27,6 +27,7 @@ import { errorMessage } from '@/services/errors';
 import { Reveal } from '@/components/animation/Reveal';
 import { SectionReveal } from '@/components/animation/SectionReveal';
 import { Stagger, StaggerItem } from '@/components/animation/Stagger';
+import { useCurrency } from '@/hooks/useCurrency';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -48,7 +49,7 @@ export default function AffiliateDashboardPage() {
 
   const profile = data?.profile;
   const stats = data?.stats;
-  const currency = data?.recentReferrals.find((item) => item.currency)?.currency ?? 'USD';
+  const currency = useCurrency();
   const shareLink = profile ? `${window.location.origin}/?ref=${profile.code}` : '';
 
   const columns: Column<Referral>[] = [
@@ -174,7 +175,7 @@ export default function AffiliateDashboardPage() {
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
                     <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                      {formatCurrency(profile.totalSales, 'PKR')}
+                      {formatCurrency(profile.totalSales, currency)}
                     </p>
                     <p className="text-sm text-slate-500 dark:text-slate-400">Personal sales volume</p>
                   </div>
@@ -182,7 +183,7 @@ export default function AffiliateDashboardPage() {
                     {profile.nextRank ? (
                       <p>
                         Next rank <span className="font-semibold text-slate-700 dark:text-slate-200">{profile.nextRank.name}</span> at{' '}
-                        {formatCurrency(profile.nextRank.minSales, 'PKR')}
+                        {formatCurrency(profile.nextRank.minSales, currency)}
                       </p>
                     ) : (
                       <p className="font-semibold text-emerald-600 dark:text-emerald-400">Top rank reached</p>
@@ -192,7 +193,7 @@ export default function AffiliateDashboardPage() {
                 <ProgressBar value={profile.rankProgress} showLabel />
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {profile.nextRank
-                    ? `Earn ${formatCurrency(profile.amountToNextRank, 'PKR')} more in personal sales to reach ${profile.nextRank.name}.`
+                    ? `Earn ${formatCurrency(profile.amountToNextRank, currency)} more in personal sales to reach ${profile.nextRank.name}.`
                     : 'You have reached the highest rank currently available.'}
                 </p>
               </CardBody>

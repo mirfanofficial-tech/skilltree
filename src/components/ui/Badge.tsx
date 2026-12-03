@@ -45,6 +45,8 @@ export function Badge({
 
 const statusVariants: Record<string, BadgeVariant> = {
   active: 'success',
+  verified: 'success',
+  unverified: 'neutral',
   approved: 'success',
   paid: 'success',
   published: 'success',

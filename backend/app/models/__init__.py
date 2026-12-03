@@ -3,9 +3,10 @@
 from app.models.affiliate import Affiliate, AffiliateStatus, affiliate_status_enum
 from app.models.audit import AuditLog
 from app.models.commission import Commission, CommissionStatus, commission_status_enum
-from app.models.content import Faq, Review, TeamMember
+from app.models.content import CommunityLink, Faq, Review, TeamMember
 from app.models.course import Course, Lesson, LessonProgress
 from app.models.enrollment import Enrollment
+from app.models.kyc import KycSubmission
 from app.models.order import Order, OrderStatus, order_status_enum
 from app.models.package import Package, PackageCourse
 from app.models.payment import Payment, PaymentStatus, payment_status_enum
@@ -43,7 +44,9 @@ __all__ = [
     "Setting",
     "User",
     "UserRole",
+    "CommunityLink",
     "Faq",
+    "KycSubmission",
     "Review",
     "TeamMember",
     "user_role_enum",

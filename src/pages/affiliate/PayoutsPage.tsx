@@ -3,10 +3,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Info, Wallet } from 'lucide-react';
+import { ArrowLeft, Info, Wallet, X } from 'lucide-react';
 import { z } from 'zod';
 import { affiliateService } from '@/services/affiliateService';
 import { catalogService } from '@/services/catalogService';
+import { kycService } from '@/services/kycService';
 import { errorMessage } from '@/services/errors';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -32,6 +33,7 @@ type PayoutFormValues = {
 export default function PayoutsPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
+  const [requesting, setRequesting] = useState(false);
 
   const settingsQuery = useQuery({
     queryKey: ['settings', 'public'],
@@ -41,6 +43,7 @@ export default function PayoutsPage() {
     queryKey: ['affiliate', 'me'],
     queryFn: affiliateService.me,
   });
+  const kycQuery = useQuery({ queryKey: ['kyc'], queryFn: kycService.mine });
   const historyQuery = useQuery({
     queryKey: ['affiliate', 'payouts', { page, pageSize: PAGE_SIZE }],
     queryFn: () => affiliateService.payouts({ page, pageSize: PAGE_SIZE }),
@@ -106,6 +109,7 @@ export default function PayoutsPage() {
     onSuccess: async () => {
       notify.success('Payout request submitted. An administrator will review it shortly.');
       reset({ amount: '', method: '', accountDetails: '' });
+      setRequesting(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['affiliate', 'payouts'] }),
         queryClient.invalidateQueries({ queryKey: ['affiliate', 'me'] }),
@@ -115,7 +119,8 @@ export default function PayoutsPage() {
     onError: (requestError) => notify.error(errorMessage(requestError)),
   });
 
-  const canRequest = profile?.status === 'approved' && approvedEarnings >= minimumPayout && methods.length > 0;
+  const verified = kycQuery.data?.status === 'approved';
+  const canRequest = verified && profile?.status === 'approved' && approvedEarnings >= minimumPayout && methods.length > 0;
 
   const onSubmit = (values: PayoutFormValues) => {
     mutation.mutate({
@@ -213,6 +218,23 @@ export default function PayoutsPage() {
           </div>
         </InfoNote>
 
+        {kycQuery.data && !verified && (
+          <InfoNote tone="warning">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                {kycQuery.data.status === 'pending'
+                  ? 'Your KYC is under review. Withdrawals unlock once it is approved.'
+                  : 'KYC approval is required before you can withdraw.'}
+              </p>
+              <Link to="/affiliate/profile?tab=kyc">
+                <Button type="button" size="sm" variant="outline">
+                  {kycQuery.data.status === 'pending' ? 'View status' : 'Complete KYC'}
+                </Button>
+              </Link>
+            </div>
+          </InfoNote>
+        )}
+
         {profile.status !== 'approved' && (
           <InfoNote tone="warning">
             Your affiliate account is {profile.status}. Payout requests unlock once an administrator approves it.
@@ -291,18 +313,40 @@ export default function PayoutsPage() {
         title="Withdrawals"
         description="Request payment of your approved commissions and review previous payout requests."
         actions={
-          <Link to="/affiliate">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="h-4 w-4" /> Dashboard
+          <>
+            <Link to="/affiliate">
+              <Button variant="outline" size="sm">
+                <ArrowLeft className="h-4 w-4" /> Dashboard
+              </Button>
+            </Link>
+            <Button
+              size="sm"
+              onClick={() => setRequesting((open) => !open)}
+              aria-expanded={requesting}
+              aria-controls="payout-request"
+            >
+              <Wallet className="h-4 w-4" /> Withdraw request
             </Button>
-          </Link>
+          </>
         }
       />
 
-      <Card>
-        <CardHeader title="Request a payout" description="Choose how you want to receive your approved earnings." />
-        {renderRequestForm()}
-      </Card>
+      <div id="payout-request" className={requesting ? undefined : 'hidden'}>
+        {requesting && (
+          <Card>
+            <CardHeader
+              title="Request a payout"
+              description="Choose how you want to receive your approved earnings."
+              action={
+                <Button variant="ghost" size="sm" onClick={() => setRequesting(false)}>
+                  <X className="h-4 w-4" /> Close
+                </Button>
+              }
+            />
+            {renderRequestForm()}
+          </Card>
+        )}
+      </div>
 
       <Card>
         <CardHeader title="Payout history" description="All of your payout requests and their current status." />

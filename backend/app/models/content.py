@@ -30,6 +30,16 @@ class TeamMember(UUIDMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True, nullable=False)
 
 
+class CommunityLink(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "community_links"
+
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True, nullable=False)
+
+
 class Faq(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "faqs"
 

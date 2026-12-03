@@ -109,6 +109,11 @@ export interface Referral {
   affiliateId: string;
   orderId: string;
   code: string;
+  /** The member who made the purchase. */
+  buyerName?: string;
+  buyerEmail?: string;
+  buyerJoinedAt?: string;
+  buyerVerified?: boolean;
   date: string;
   packageName: string;
   orderAmount: number;
@@ -174,10 +179,47 @@ export interface AffiliateDashboard {
 export interface LeaderboardEntry {
   position: number;
   name: string;
+  avatarUrl: string | null;
   rankName: string | null;
   totalSales: number;
   isYou: boolean;
 }
+
+export interface Leaderboard {
+  last7Days: LeaderboardEntry[];
+  last30Days: LeaderboardEntry[];
+  allTime: LeaderboardEntry[];
+}
+
+export type KycStatus = 'not_submitted' | 'pending' | 'approved' | 'rejected';
+
+export interface KycStatusInfo {
+  status: KycStatus;
+  note: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+}
+
+export interface KycForm {
+  fullName: string;
+  idNumber: string;
+  dateOfBirth: string;
+  phone: string;
+  address: string;
+  city: string;
+  /** Images as data URLs. */
+  idFront: string;
+  idBack: string;
+  selfie: string;
+}
+
+export interface KycSummary extends KycStatusInfo {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export type KycDetail = KycSummary & KycForm;
 
 export interface Payout {
   id: string;
@@ -324,7 +366,17 @@ export interface Faq extends ContentItem {
   answer: string;
 }
 
+export type CommunityPlatform = 'whatsapp' | 'youtube' | 'tiktok' | 'instagram' | 'facebook';
+
+export interface CommunityLink extends ContentItem {
+  platform: CommunityPlatform;
+  label: string;
+  /** Blank until the channel exists. */
+  url: string;
+}
+
 export interface ContentMap {
+  community: CommunityLink;
   reviews: Review;
   team: TeamMember;
   faqs: Faq;

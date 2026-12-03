@@ -11,6 +11,7 @@ from app.core.encryption import decrypt, encrypt
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.models.affiliate import Affiliate, AffiliateStatus
 from app.models.commission import Commission, CommissionStatus
+from app.models.kyc import KYC_APPROVED, KycSubmission
 from app.models.payout import PayoutRequest, PayoutStatus
 from app.services import setting_service
 
@@ -63,6 +64,17 @@ async def balances(db: AsyncSession, affiliate_id) -> dict[str, Decimal]:
     }
 
 
+async def require_kyc(db: AsyncSession, affiliate_id) -> None:
+    """Money only leaves for members whose identity has been verified."""
+    verified = await db.scalar(
+        select(KycSubmission.id)
+        .join(Affiliate, Affiliate.user_id == KycSubmission.user_id)
+        .where(Affiliate.id == affiliate_id, KycSubmission.status == KYC_APPROVED)
+    )
+    if verified is None:
+        raise ForbiddenError("KYC approval is required before a withdrawal.", code="kyc_required")
+
+
 def account_details(payout: PayoutRequest) -> dict[str, Any]:
     try:
         return json.loads(decrypt(payout.account_details))
@@ -73,6 +85,7 @@ def account_details(payout: PayoutRequest) -> dict[str, Any]:
 async def request_payout(db: AsyncSession, affiliate: Affiliate, amount: Decimal, method: str, details: dict[str, Any]) -> PayoutRequest:
     if affiliate.status != AffiliateStatus.ACTIVE:
         raise ForbiddenError("Only active affiliates can request payouts.")
+    await require_kyc(db, affiliate.id)
 
     value = _dec(amount)
     minimum = await setting_service.get_decimal(db, "min_payout", settings.min_payout_decimal)
@@ -122,6 +135,9 @@ async def update_status(
         raise ConflictError("This payout can no longer be rejected.")
     if target == PayoutStatus.PAID and payout.status != PayoutStatus.APPROVED:
         raise ConflictError("Only approved payouts can be marked paid.")
+
+    if target in (PayoutStatus.APPROVED, PayoutStatus.PAID):
+        await require_kyc(db, payout.affiliate_id)
 
     payout.status = target
     payout.admin_note = admin_note

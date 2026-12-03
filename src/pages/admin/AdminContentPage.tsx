@@ -1,5 +1,5 @@
 /**
- * One admin screen for the homepage content lists: reviews, team and FAQs.
+ * One admin screen for the content lists: reviews, team, FAQs and community links.
  * Each kind is described by its fields; the table and form are shared.
  */
 import { useState, type FormEvent } from 'react';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type Column } from '@/components/ui/DataTable';
-import { Checkbox, FormField, Input, Textarea } from '@/components/ui/FormField';
+import { Checkbox, FormField, Input, Select, Textarea } from '@/components/ui/FormField';
 import { PageHeader } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState } from '@/components/ui/States';
@@ -22,7 +22,7 @@ import { notify } from '@/utils/toast';
 interface Field {
   name: string;
   label: string;
-  type?: 'textarea' | 'rating' | 'tags';
+  type?: 'textarea' | 'rating' | 'tags' | 'platform' | 'url';
   required?: boolean;
   maxLength?: number;
   hint?: string;
@@ -38,7 +38,27 @@ interface Config {
   fields: Field[];
 }
 
+const PLATFORMS = [
+  ['whatsapp', 'WhatsApp'],
+  ['youtube', 'YouTube'],
+  ['tiktok', 'TikTok'],
+  ['instagram', 'Instagram'],
+  ['facebook', 'Facebook'],
+] as const;
+
 const configs: Record<ContentKind, Config> = {
+  community: {
+    title: 'Community links',
+    singular: 'community link',
+    description: 'Channels shown on the Community page of the student and affiliate panels.',
+    primary: 'label',
+    secondary: 'url',
+    fields: [
+      { name: 'platform', label: 'Platform', type: 'platform', required: true },
+      { name: 'label', label: 'Name', required: true, maxLength: 80 },
+      { name: 'url', label: 'Link', type: 'url', maxLength: 500, hint: 'Leave blank to show "Link coming soon".' },
+    ],
+  },
   reviews: {
     title: 'Reviews',
     singular: 'review',
@@ -86,7 +106,7 @@ function toDraft(config: Config, item: Item | null, nextOrder: number): { values
   const values = { sortOrder: String(item?.sortOrder ?? nextOrder) } as Draft;
   for (const field of config.fields) {
     const value = source[field.name];
-    values[field.name] = Array.isArray(value) ? value.join(', ') : String(value ?? (field.type === 'rating' ? 5 : ''));
+    values[field.name] = Array.isArray(value) ? value.join(', ') : String(value ?? (field.type === 'rating' ? 5 : field.type === 'platform' ? 'whatsapp' : ''));
   }
   return { values, isActive: item?.isActive ?? true };
 }
@@ -108,7 +128,9 @@ function validate(config: Config, values: Draft): Record<string, string> {
     const value = values[field.name].trim();
     if (field.required && !value) errors[field.name] = `${field.label} is required.`;
     else if (field.type === 'rating' && !/^[1-5]$/.test(value)) errors[field.name] = 'Enter a whole number from 1 to 5.';
-    else if (field.type === 'tags') {
+    else if (field.type === 'url' && value && !/^https?:\/\/\S+$/.test(value)) {
+      errors[field.name] = 'Enter a full address starting with https://';
+    } else if (field.type === 'tags') {
       const tags = value.split(',').map((tag) => tag.trim()).filter(Boolean);
       if (tags.length > 10 || tags.some((tag) => tag.length > 40)) {
         errors[field.name] = 'Use at most 10 tags of 40 characters each.';
@@ -228,7 +250,7 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
       <PageHeader
         eyebrow="Administration"
         title={config.title}
-        description={`${config.description} Inactive items are hidden from visitors.`}
+        description={`${config.description} Inactive items are hidden.`}
         actions={
           <Button size="sm" onClick={() => open(null)}>
             <Plus className="h-4 w-4" /> New {config.singular}
@@ -249,7 +271,7 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
               isLoading={itemsQuery.isLoading}
               caption={config.title}
               emptyTitle="Nothing here yet"
-              emptyDescription="The homepage section stays hidden until at least one active item exists."
+              emptyDescription="Add an item to show it to your visitors."
             />
           )}
         </CardBody>
@@ -288,7 +310,15 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
                   hint={field.hint}
                   error={errors[field.name]}
                 >
-                  {field.type === 'textarea' ? (
+                  {field.type === 'platform' ? (
+                    <Select {...props} onChange={(event) => setValue(field.name, event.target.value)}>
+                      {PLATFORMS.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : field.type === 'textarea' ? (
                     <Textarea {...props} rows={4} onChange={(event) => setValue(field.name, event.target.value)} />
                   ) : (
                     <Input

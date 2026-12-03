@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Info } from 'lucide-react';
+import { ArrowLeft, Eye, Info } from 'lucide-react';
 import { affiliateService } from '@/services/affiliateService';
 import { errorMessage } from '@/services/errors';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { DataTable, type Column } from '@/components/ui/DataTable';
+import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { InfoNote, PageHeader, SearchInput } from '@/components/ui/Misc';
 import { StatusBadge } from '@/components/ui/Badge';
@@ -17,13 +18,18 @@ import type { Referral, ReferralStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/format';
 
 type StatusFilter = ReferralStatus | 'all';
+type Row = Referral & { serial: number };
 const PAGE_SIZE = 10;
 
-/** Searchable, filterable list of purchases attributed to the affiliate's link. */
+const verification = (row: Referral) => <StatusBadge status={row.buyerVerified ? 'verified' : 'unverified'} />;
+const joined = (row: Referral) => (row.buyerJoinedAt ? formatDate(row.buyerJoinedAt, true) : '—');
+
+/** The people who bought a package through the affiliate's link. */
 export default function ReferralsPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
+  const [viewing, setViewing] = useState<Referral | null>(null);
   const debouncedSearch = useDebounce(search, 300);
 
   // A new filter always starts back at the first page.
@@ -40,6 +46,11 @@ export default function ReferralsPage() {
       }),
   });
 
+  const rows: Row[] = (data?.items ?? []).map((item, index) => ({
+    ...item,
+    serial: ((data?.page ?? page) - 1) * (data?.pageSize ?? PAGE_SIZE) + index + 1,
+  }));
+
   const tabs: TabItem<StatusFilter>[] = [
     { id: 'all', label: 'All' },
     { id: 'pending', label: 'Pending' },
@@ -48,43 +59,56 @@ export default function ReferralsPage() {
     { id: 'refunded', label: 'Refunded' },
   ];
 
-  const columns: Column<Referral>[] = [
+  const columns: Column<Row>[] = [
+    { key: 'serial', header: 'Sr. No', cell: (row) => row.serial, hiddenOnMobile: true },
     {
-      key: 'date',
-      header: 'Date',
-      cell: (row) => <span className="whitespace-nowrap">{formatDate(row.date)}</span>,
+      key: 'name',
+      header: 'Name',
+      cell: (row) => <span className="font-medium text-slate-900 dark:text-white">{row.buyerName || '—'}</span>,
     },
-    { key: 'package', header: 'Package', cell: (row) => row.packageName },
+    { key: 'email', header: 'Email', cell: (row) => row.buyerEmail || '—' },
+    { key: 'joined', header: 'Joined at', cell: joined, hiddenOnMobile: true },
+    { key: 'verified', header: 'Status', cell: verification },
+    { key: 'package', header: 'Package / Course', cell: (row) => row.packageName },
     {
-      key: 'amount',
-      header: 'Order amount',
-      cell: (row) => formatCurrency(row.orderAmount, row.currency),
+      key: 'code',
+      header: 'Referral code',
+      cell: (row) => <span className="font-mono text-xs font-semibold">{row.code}</span>,
       hiddenOnMobile: true,
     },
     {
-      key: 'commission',
-      header: 'Commission',
+      key: 'action',
+      header: 'Action',
       cell: (row) => (
-        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-          {formatCurrency(row.commission, row.currency)}
-        </span>
+        <Button variant="outline" size="sm" onClick={() => setViewing(row)} aria-label={`View ${row.buyerName ?? 'referral'}`}>
+          <Eye className="h-3.5 w-3.5" /> View
+        </Button>
       ),
     },
-    { key: 'status', header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
-    {
-      key: 'order',
-      header: 'Order ID',
-      cell: (row) => <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{row.orderId}</span>,
-      hiddenOnMobile: true,
-    },
   ];
+
+  const details: Array<[string, React.ReactNode]> = viewing
+    ? [
+        ['Name', viewing.buyerName || '—'],
+        ['Email', viewing.buyerEmail || '—'],
+        ['Joined at', joined(viewing)],
+        ['Account', verification(viewing)],
+        ['Package / Course', viewing.packageName],
+        ['Purchased on', formatDate(viewing.date, true)],
+        ['Order amount', formatCurrency(viewing.orderAmount, viewing.currency)],
+        ['Your commission', formatCurrency(viewing.commission, viewing.currency)],
+        ['Commission status', <StatusBadge key="status" status={viewing.status} />],
+        ['Referral code', viewing.code],
+        ['Order ID', viewing.orderId],
+      ]
+    : [];
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Affiliate program"
         title="My Affiliates"
-        description="Every package purchase made through your referral link, with its commission status."
+        description="Everyone who bought a package through your referral link."
         actions={
           <Link to="/affiliate">
             <Button variant="outline" size="sm">
@@ -103,15 +127,15 @@ export default function ReferralsPage() {
       </InfoNote>
 
       <Card>
-        <CardHeader title="Referral activity" description="Filter by purchase status or search by package or code." />
+        <CardHeader title="Your referred members" description="Filter by commission status, or search for a person." />
         <CardBody className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <Tabs tabs={tabs} value={status} onChange={setStatus} />
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder="Search package or code…"
-              className="w-full sm:w-64"
+              placeholder="Search name, email or referral code…"
+              className="w-full lg:w-80"
             />
           </div>
 
@@ -126,14 +150,14 @@ export default function ReferralsPage() {
             <>
               <DataTable
                 columns={columns}
-                data={data?.items ?? []}
+                data={rows}
                 rowKey={(row) => row.id}
                 isLoading={isLoading}
-                caption="Referral purchases"
+                caption="Referred members"
                 emptyTitle={status === 'all' && !search ? 'No referrals yet' : 'No matching referrals'}
                 emptyDescription={
                   status === 'all' && !search
-                    ? 'Share your referral link from the dashboard. Purchases will appear here.'
+                    ? 'Share your referral link from the dashboard. Buyers will appear here.'
                     : 'Try a different search term or status filter.'
                 }
               />
@@ -149,6 +173,17 @@ export default function ReferralsPage() {
           )}
         </CardBody>
       </Card>
+
+      <Modal open={Boolean(viewing)} onClose={() => setViewing(null)} title="Referral details">
+        <dl className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          {details.map(([label, value]) => (
+            <div key={label} className="flex items-start justify-between gap-4 py-2.5">
+              <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+              <dd className="min-w-0 break-all text-right font-medium text-slate-900 dark:text-white">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Modal>
     </div>
   );
 }

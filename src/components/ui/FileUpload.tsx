@@ -9,11 +9,15 @@ export function FileUpload({
   onChange,
   error,
   hint = 'PNG or JPG, up to 3 MB',
+  label = 'Payment proof',
+  maxMegabytes = 3,
 }: {
   value?: string;
   onChange: (value: string) => void;
   error?: string;
   hint?: string;
+  label?: string;
+  maxMegabytes?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -24,8 +28,8 @@ export function FileUpload({
       notify.error('Please choose an image file.');
       return;
     }
-    if (file.size > 3 * 1024 * 1024) {
-      notify.error('That file is larger than 3 MB.');
+    if (file.size > maxMegabytes * 1024 * 1024) {
+      notify.error(`That file is larger than ${maxMegabytes} MB.`);
       return;
     }
     const reader = new FileReader();
@@ -57,10 +61,10 @@ export function FileUpload({
       >
         {value ? (
           <div className="flex w-full items-center gap-3">
-            <img src={value} alt="Uploaded proof preview" className="h-14 w-14 rounded-lg object-cover" />
+            <img src={value} alt={`${label} preview`} className="h-14 w-14 rounded-lg object-cover" />
             <div className="min-w-0 flex-1 text-left">
               <p className="flex items-center gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-100">
-                <FileImage className="h-4 w-4" /> Payment proof attached
+                <FileImage className="h-4 w-4" /> {label} attached
               </p>
               <p className="truncate text-xs text-slate-500 dark:text-slate-400">{hint}</p>
             </div>
@@ -71,7 +75,7 @@ export function FileUpload({
                 if (inputRef.current) inputRef.current.value = '';
               }}
               className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950"
-              aria-label="Remove uploaded proof"
+              aria-label={`Remove ${label}`}
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -80,7 +84,7 @@ export function FileUpload({
           <>
             <UploadCloud className="h-8 w-8 text-brand-500" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-              Drag and drop your proof here
+              Drag and drop the image here
             </p>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
             <button

@@ -278,7 +278,7 @@ async def frontend_user(db: AsyncSession, user: User) -> dict[str, Any]:
         "roles": roles,
         "status": "active" if user.is_active else "suspended",
         "emailVerified": bool(user.email_verified),
-        "avatarUrl": None,
+        "avatarUrl": user.avatar_url,
         "createdAt": iso(user.created_at),
         "affiliateCode": affiliate.referral_code if affiliate else None,
     }
@@ -509,17 +509,18 @@ async def frontend_affiliate(
 async def referral_rows(db: AsyncSession, affiliate_id: UUID) -> list[dict[str, Any]]:
     rows = (
         await db.execute(
-            select(Commission, Order, Package, Affiliate)
+            select(Commission, Order, Package, Affiliate, User)
             .options(selectinload(Order.payments))
             .join(Order, Order.id == Commission.order_id)
             .join(Package, Package.id == Order.package_id)
             .join(Affiliate, Affiliate.id == Commission.affiliate_id)
+            .join(User, User.id == Order.user_id)
             .where(Commission.affiliate_id == affiliate_id)
             .order_by(Commission.created_at.desc())
         )
     ).all()
     output = []
-    for commission, order, package, affiliate in rows:
+    for commission, order, package, affiliate, buyer in rows:
         method = order.payments[0].method if order.payments else "gateway"
         output.append(
             {
@@ -527,6 +528,10 @@ async def referral_rows(db: AsyncSession, affiliate_id: UUID) -> list[dict[str, 
                 "affiliateId": str(commission.affiliate_id),
                 "orderId": str(commission.order_id),
                 "code": affiliate.referral_code,
+                "buyerName": buyer.full_name,
+                "buyerEmail": buyer.email,
+                "buyerJoinedAt": iso(buyer.created_at),
+                "buyerVerified": buyer.email_verified,
                 "date": iso(commission.created_at),
                 "packageName": package.name,
                 "orderAmount": money(order.amount),
@@ -873,8 +878,10 @@ async def update_me(
     if "name" in body:
         current_user.full_name = str(body["name"]).strip() or current_user.full_name
     if body.get("avatarUrl") is not None:
-        # Users has no avatar column yet; the field is intentionally ignored.
-        pass
+        avatar = str(body["avatarUrl"]).strip()
+        if avatar and (len(avatar) > 500 or not re.match(r"^https?://\S+$", avatar)):
+            raise ValidationError("Enter a full image address starting with https://")
+        current_user.avatar_url = avatar or None
     await db.commit()
     await db.refresh(current_user)
     return await frontend_user(db, current_user)
@@ -1218,6 +1225,41 @@ def short_name(full_name: str) -> str:
     return f"{parts[0]} {parts[-1][0]}."
 
 
+async def leaderboard_rows(
+    db: AsyncSession,
+    viewer_id: UUID,
+    *,
+    days: int | None = None,
+) -> list[dict[str, Any]]:
+    """Top 20 active affiliates by paid referred sales, optionally in a recent period."""
+    sales = func.sum(Order.amount)
+    query = (
+        select(Affiliate.user_id, User.full_name, User.avatar_url, RankTier.name, sales)
+        .join(User, User.id == Affiliate.user_id)
+        .join(Order, Order.affiliate_id == Affiliate.id)
+        .outerjoin(RankTier, RankTier.id == Affiliate.rank_id)
+        .where(Affiliate.status == AffiliateStatus.ACTIVE, Order.status == OrderStatus.PAID)
+        .group_by(Affiliate.id, Affiliate.user_id, User.full_name, User.avatar_url, RankTier.name)
+        .having(sales > 0)
+        .order_by(sales.desc(), Affiliate.id)
+        .limit(20)
+    )
+    if days is not None:
+        query = query.where(Order.paid_at >= datetime.now(UTC) - timedelta(days=days))
+    rows = (await db.execute(query)).all()
+    return [
+        {
+            "position": position,
+            "name": short_name(full_name or ""),
+            "avatarUrl": avatar_url,
+            "rankName": rank_name,
+            "totalSales": money(total),
+            "isYou": user_id == viewer_id,
+        }
+        for position, (user_id, full_name, avatar_url, rank_name, total) in enumerate(rows, start=1)
+    ]
+
+
 @router.get("/affiliate/leaderboard")
 async def affiliate_leaderboard(
     current_user: User = Depends(get_current_user),
@@ -1225,30 +1267,11 @@ async def affiliate_leaderboard(
 ):
     if await db.scalar(select(Affiliate.id).where(Affiliate.user_id == current_user.id)) is None:
         raise ForbiddenError("Affiliate account required.")
-    sales = func.sum(Order.amount)
-    rows = (
-        await db.execute(
-            select(Affiliate.user_id, User.full_name, RankTier.name, sales)
-            .join(User, User.id == Affiliate.user_id)
-            .join(Order, Order.affiliate_id == Affiliate.id)
-            .outerjoin(RankTier, RankTier.id == Affiliate.rank_id)
-            .where(Affiliate.status == AffiliateStatus.ACTIVE, Order.status == OrderStatus.PAID)
-            .group_by(Affiliate.id, Affiliate.user_id, User.full_name, RankTier.name)
-            .having(sales > 0)
-            .order_by(sales.desc(), Affiliate.id)
-            .limit(20)
-        )
-    ).all()
-    return [
-        {
-            "position": position,
-            "name": short_name(full_name or ""),
-            "rankName": rank_name,
-            "totalSales": money(total),
-            "isYou": user_id == current_user.id,
-        }
-        for position, (user_id, full_name, rank_name, total) in enumerate(rows, start=1)
-    ]
+    return {
+        "last7Days": await leaderboard_rows(db, current_user.id, days=7),
+        "last30Days": await leaderboard_rows(db, current_user.id, days=30),
+        "allTime": await leaderboard_rows(db, current_user.id),
+    }
 
 
 @router.get("/affiliate/referrals")
@@ -1267,7 +1290,8 @@ async def affiliate_referrals(
         rows = [row for row in rows if row["status"] == status_filter]
     if search:
         term = search.strip().lower()
-        rows = [row for row in rows if term in row["packageName"].lower() or term in row["code"].lower()]
+        searched = ("packageName", "code", "buyerName", "buyerEmail")
+        rows = [row for row in rows if any(term in row[key].lower() for key in searched)]
     total = len(rows)
     start = (paging.page - 1) * paging.page_size
     return paginated(rows[start : start + paging.page_size], total, paging)

@@ -14,6 +14,8 @@ import type {
   Course,
   Enrollment,
   Invoice,
+  KycDetail,
+  KycForm,
   Order,
   Package,
   Paginated,
@@ -21,8 +23,10 @@ import type {
   PublicSettings,
   Tokens,
   User,
+  CommunityLink,
   ContentKind,
   Faq,
+  Referral,
   Review,
   TeamMember,
 } from '@/types';
@@ -46,6 +50,8 @@ function loadDb(): MockDatabase {
         parsed.reviews ??= defaults.reviews;
         parsed.team ??= defaults.team;
         parsed.faqs ??= defaults.faqs;
+        parsed.community ??= defaults.community;
+        parsed.kyc ??= defaults.kyc;
         return parsed;
       }
     }
@@ -193,6 +199,20 @@ function resolveAffiliate(db: MockDatabase, code?: string) {
   return db.affiliates.find(
     (item) => item.code.toLowerCase() === String(code).toLowerCase() && item.status === 'approved',
   );
+}
+
+/** Adds the purchasing member's details to a referral. */
+function withBuyer(db: MockDatabase, referral: Referral): Referral {
+  const order = db.orders.find((item) => item.id === referral.orderId);
+  const buyer = db.users.find((item) => item.id === order?.userId);
+  if (!buyer) return referral;
+  return {
+    ...referral,
+    buyerName: buyer.name,
+    buyerEmail: buyer.email,
+    buyerJoinedAt: buyer.createdAt,
+    buyerVerified: buyer.emailVerified,
+  };
 }
 
 /** "Jordan Lee" -> "Jordan L." so the leaderboard does not publish full names. */
@@ -428,10 +448,10 @@ export async function mockRequest<T>(
     return clone(course) as T;
   }
 
-  const content = path.match(/^(\/admin)?\/(reviews|team|faqs)(?:\/([^/]+))?$/);
+  const content = path.match(/^(\/admin)?\/(reviews|team|faqs|community)(?:\/([^/]+))?$/);
   if (content) {
     const [, adminPrefix, kind, id] = content;
-    const rows = db[kind as ContentKind] as Array<Review | TeamMember | Faq>;
+    const rows = db[kind as ContentKind] as Array<Review | TeamMember | Faq | CommunityLink>;
     if (adminPrefix && !currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
     if (method === 'GET' && !id) {
       const visible = adminPrefix ? rows : rows.filter((row) => row.isActive);
@@ -620,6 +640,52 @@ export async function mockRequest<T>(
     return clone(enrollment) as T;
   }
 
+  // ---------- KYC ----------
+  const ownStatus = (row?: KycDetail) => ({
+    status: row?.status ?? 'not_submitted',
+    note: row?.note ?? null,
+    submittedAt: row?.submittedAt ?? null,
+    reviewedAt: row?.reviewedAt ?? null,
+  });
+  if (path === '/kyc') {
+    const user = currentUser(db);
+    const index = db.kyc.findIndex((row) => row.email === user.email);
+    const existing = db.kyc[index];
+    if (method === 'GET') return ownStatus(existing) as T;
+    if (existing && existing.status !== 'rejected') fail('Your KYC is already submitted.', 409);
+    const row: KycDetail = {
+      ...(body as KycForm),
+      id: `kyc_${user.id}`,
+      name: user.name,
+      email: user.email,
+      status: 'pending',
+      note: null,
+      submittedAt: new Date().toISOString(),
+      reviewedAt: null,
+    };
+    if (existing) db.kyc[index] = row;
+    else db.kyc.push(row);
+    saveDb(db);
+    return ownStatus(row) as T;
+  }
+  const adminKyc = path.match(/^\/admin\/kyc(?:\/([^/]+))?$/);
+  if (adminKyc) {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    if (!adminKyc[1]) {
+      return paginate(db.kyc.filter((row) => !params.status || row.status === params.status).map(clone), params) as T;
+    }
+    const row = db.kyc.find((item) => item.id === adminKyc[1]);
+    if (!row) fail('KYC request not found.', 404);
+    if (method === 'PATCH') {
+      row.status = body?.status === 'approved' ? 'approved' : 'rejected';
+      row.note = body?.note || null;
+      row.reviewedAt = new Date().toISOString();
+      addLog(db, `kyc.${row.status}`, 'Kyc', row.id, row.email);
+      saveDb(db);
+    }
+    return clone(row) as T;
+  }
+
   // ---------- Affiliate area ----------
   if (path === '/affiliate/me' && method === 'GET') {
     const user = currentUser(db);
@@ -636,23 +702,30 @@ export async function mockRequest<T>(
   if (path === '/affiliate/leaderboard' && method === 'GET') {
     const user = currentUser(db);
     if (!db.affiliates.some((item) => item.userId === user.id)) fail('Affiliate account required.', 403);
-    const sales = (affiliateId: string) =>
-      db.referrals
-        .filter((item) => item.affiliateId === affiliateId && item.status === 'paid')
-        .reduce((sum, item) => sum + item.orderAmount, 0);
-    return db.affiliates
-      .filter((item) => item.status === 'approved')
-      .map((affiliate) => ({ affiliate, totalSales: sales(affiliate.id) }))
-      .filter((row) => row.totalSales > 0)
-      .sort((a, b) => b.totalSales - a.totalSales)
-      .slice(0, 20)
-      .map((row, index) => ({
-        position: index + 1,
-        name: shortName(row.affiliate.user.name),
-        rankName: row.affiliate.rank?.name ?? null,
-        totalSales: row.totalSales,
-        isYou: row.affiliate.userId === user.id,
-      })) as T;
+    const board = (days?: number) => {
+      const since = days ? Date.now() - days * 86_400_000 : 0;
+      return db.affiliates
+        .filter((item) => item.status === 'approved')
+        .map((affiliate) => ({
+          affiliate,
+          totalSales: db.referrals
+            .filter((item) => item.affiliateId === affiliate.id && item.status === 'paid')
+            .filter((item) => new Date(item.date).getTime() >= since)
+            .reduce((sum, item) => sum + item.orderAmount, 0),
+        }))
+        .filter((row) => row.totalSales > 0)
+        .sort((a, b) => b.totalSales - a.totalSales)
+        .slice(0, 20)
+        .map((row, index) => ({
+          position: index + 1,
+          name: shortName(row.affiliate.user.name),
+          avatarUrl: db.users.find((item) => item.id === row.affiliate.userId)?.avatarUrl ?? null,
+          rankName: row.affiliate.rank?.name ?? null,
+          totalSales: row.totalSales,
+          isYou: row.affiliate.userId === user.id,
+        }));
+    };
+    return { last7Days: board(7), last30Days: board(30), allTime: board() } as T;
   }
 
   if (path === '/affiliate/referrals' && method === 'GET') {
@@ -661,8 +734,13 @@ export async function mockRequest<T>(
     if (!profile) return paginate([], params) as T;
     const items = db.referrals
       .filter((item) => item.affiliateId === profile.id)
+      .map((item) => withBuyer(db, item))
       .filter((item) => !params.status || item.status === params.status)
-      .filter((item) => matches(item.packageName, params.search) || matches(item.code, params.search))
+      .filter((item) =>
+        [item.packageName, item.code, item.buyerName ?? '', item.buyerEmail ?? ''].some((value) =>
+          matches(value, params.search),
+        ),
+      )
       .sort((a, b) => b.date.localeCompare(a.date));
     return paginate(items.map(clone), params) as T;
   }
@@ -681,6 +759,9 @@ export async function mockRequest<T>(
     const user = currentUser(db);
     const profile = db.affiliates.find((item) => item.userId === user.id);
     if (!profile || profile.status !== 'approved') fail('Your affiliate account is not approved yet.', 403);
+    if (!db.kyc.some((row) => row.email === user.email && row.status === 'approved')) {
+      fail('KYC approval is required before a withdrawal.', 403);
+    }
     const amount = Number(body?.amount);
     if (!Number.isFinite(amount) || amount < db.settings.minimumPayout) {
       fail(`Minimum payout is ${db.settings.currency} ${db.settings.minimumPayout}.`, 400);

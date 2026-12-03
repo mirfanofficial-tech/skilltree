@@ -20,6 +20,7 @@ from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.affiliate import Affiliate, AffiliateStatus  # noqa: E402
 from app.models.course import Course, Lesson  # noqa: E402
+from app.models.kyc import KycSubmission  # noqa: E402
 from app.models.order import Order, OrderStatus  # noqa: E402
 from app.models.package import Package, PackageCourse  # noqa: E402
 from app.models.user import User, UserRole  # noqa: E402
@@ -124,9 +125,22 @@ async def create_package(
     return package
 
 
-async def create_active_affiliate(db, user: User, code: str = "JORDAN20") -> Affiliate:
+async def create_active_affiliate(db, user: User, code: str = "JORDAN20", *, kyc: bool = True) -> Affiliate:
     affiliate = Affiliate(user_id=user.id, referral_code=code, status=AffiliateStatus.ACTIVE)
     db.add(affiliate)
+    if kyc:
+        db.add(
+            KycSubmission(
+                user_id=user.id,
+                status="approved",
+                details="-",
+                id_number_hash=user.email[:64],
+                id_front="-",
+                id_back="-",
+                selfie="-",
+                submitted_at=datetime.now(UTC),
+            )
+        )
     await db.flush()
     return affiliate
 

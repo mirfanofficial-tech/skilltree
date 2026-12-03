@@ -35,6 +35,18 @@ async def test_admin_manages_content_and_public_sees_active_only(client, db_sess
         assert (await client.get(f"{BASE}/admin/{path}", headers=admin)).json() == []
 
 
+async def test_community_links_accept_only_web_addresses(client, db_session):
+    admin = await _headers(client, db_session, "community-admin@example.com", UserRole.ADMIN)
+    url = f"{BASE}/admin/community"
+    base = {"platform": "youtube", "label": "YouTube"}
+    assert (await client.post(url, json=base, headers=admin)).status_code == 201
+    good = await client.post(url, json={**base, "url": "https://youtube.com/@example"}, headers=admin)
+    assert good.status_code == 201, good.text
+    for bad in ({"url": "javascript:alert(1)"}, {"platform": "myspace"}):
+        assert (await client.post(url, json={**base, **bad}, headers=admin)).status_code == 422
+    assert len((await client.get(f"{BASE}/community")).json()) == 2
+
+
 async def test_content_admin_routes_reject_students_and_bad_input(client, db_session):
     student = await _headers(client, db_session, "content-student@example.com", UserRole.STUDENT)
     admin = await _headers(client, db_session, "content-admin2@example.com", UserRole.ADMIN)

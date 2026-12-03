@@ -1,9 +1,9 @@
-"""Reviews, team members and FAQs: public reads and admin management.
+"""Reviews, team members, FAQs and community links: public reads and admin management.
 
 Served under ``/compat`` with the camelCase shapes the React app expects.
 """
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_admin
 from app.core.errors import NotFoundError
 from app.db.session import get_db
-from app.models.content import Faq, Review, TeamMember
+from app.models.content import CommunityLink, Faq, Review, TeamMember
 from app.models.user import User
 from app.services import audit_service
 
@@ -49,6 +49,13 @@ class TeamMemberIn(ContentIn):
 class FaqIn(ContentIn):
     question: Annotated[str, _text(300)]
     answer: Annotated[str, _text(4000)]
+
+
+class CommunityLinkIn(ContentIn):
+    platform: Literal["whatsapp", "youtube", "tiktok", "instagram", "facebook"]
+    label: Annotated[str, _text(80)]
+    # Blank until the channel exists; otherwise only web addresses are accepted.
+    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^$|^https?://\S+$")] = ""
 
 
 def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str, ...], label: str) -> None:
@@ -129,3 +136,4 @@ def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str,
 _register("reviews", Review, ReviewIn, ("name", "detail", "quote", "rating"), "Review")
 _register("team", TeamMember, TeamMemberIn, ("name", "role", "bio", "tags"), "Team member")
 _register("faqs", Faq, FaqIn, ("question", "answer"), "FAQ")
+_register("community", CommunityLink, CommunityLinkIn, ("platform", "label", "url"), "Community link")

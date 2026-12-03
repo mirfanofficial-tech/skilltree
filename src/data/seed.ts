@@ -14,7 +14,7 @@ import type {
   Referral,
   Settings,
   User,
-  Faq,
+  CommunityLink, Faq, KycDetail,
   Review,
   TeamMember,
 } from '@/types';
@@ -509,6 +509,23 @@ export const seedFaqs = [
   }
 ];
 
+export const seedCommunity = (
+  [
+    ['whatsapp', 'WhatsApp Channel'],
+    ['whatsapp', 'WhatsApp Community'],
+    ['youtube', 'YouTube'],
+    ['tiktok', 'TikTok'],
+    ['instagram', 'Instagram'],
+  ] as const
+).map(([platform, label], index) => ({
+  id: `community_${index + 1}`,
+  platform,
+  label,
+  url: '',
+  sortOrder: index + 1,
+  isActive: true,
+}));
+
 export function seedDatabase() {
   return {
     users: structuredClone(seedUsers),
@@ -525,6 +542,8 @@ export function seedDatabase() {
     reviews: structuredClone(seedReviews) as Review[],
     team: structuredClone(seedTeam) as TeamMember[],
     faqs: structuredClone(seedFaqs) as Faq[],
+    community: structuredClone(seedCommunity) as CommunityLink[],
+    kyc: [] as KycDetail[],
   };
 }
 

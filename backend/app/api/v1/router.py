@@ -1,6 +1,18 @@
 from fastapi import APIRouter
 
-from app.api.v1 import admin, affiliate, auth, compat, compat_content, files, orders, payments, public, student
+from app.api.v1 import (
+    admin,
+    affiliate,
+    auth,
+    compat,
+    compat_content,
+    compat_kyc,
+    files,
+    orders,
+    payments,
+    public,
+    student,
+)
 
 router = APIRouter()
 router.include_router(auth.router)
@@ -13,3 +25,4 @@ router.include_router(affiliate.router)
 router.include_router(admin.router)
 router.include_router(compat.router)
 router.include_router(compat_content.router)
+router.include_router(compat_kyc.router)

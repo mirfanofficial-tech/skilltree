@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, BadgeDollarSign, KeyRound, MailWarning, ShieldCheck } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -11,6 +11,9 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { FormField, Input } from '@/components/ui/FormField';
 import { InfoNote, PageHeader } from '@/components/ui/Misc';
 import { PageLoading } from '@/components/ui/States';
+import { Tabs, type TabItem } from '@/components/ui/Tabs';
+import { KycPanel } from '@/components/profile/KycPanel';
+import { kycService } from '@/services/kycService';
 import { useAuth } from '@/hooks/useAuth';
 import { userService } from '@/services/userService';
 import { formatDate, initials, titleCase } from '@/utils/format';
@@ -36,11 +39,20 @@ const passwordSchema = z
   });
 type PasswordValues = z.infer<typeof passwordSchema>;
 
-/** Account details, profile/password forms and the affiliate sign-up card. */
+type ProfileTab = 'general' | 'kyc';
+const PROFILE_TABS: TabItem<ProfileTab>[] = [
+  { id: 'general', label: 'General Setting' },
+  { id: 'kyc', label: 'KYC' },
+];
+
+/** Account details, profile/password forms and identity verification. */
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
   const isAffiliate = Boolean(user?.roles.includes('affiliate'));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: ProfileTab = searchParams.get('tab') === 'kyc' ? 'kyc' : 'general';
+  const kyc = useQuery({ queryKey: ['kyc'], queryFn: kycService.mine });
 
   const {
     register,
@@ -70,7 +82,7 @@ export default function ProfilePage() {
     mutationFn: (values: ProfileValues) =>
       userService.updateProfile({
         name: values.name,
-        avatarUrl: values.avatarUrl || undefined,
+        avatarUrl: values.avatarUrl ?? '',
       }),
     onSuccess: async () => {
       await refreshUser();
@@ -120,6 +132,16 @@ export default function ProfilePage() {
         }
       />
 
+      <Tabs
+        tabs={PROFILE_TABS}
+        value={tab}
+        onChange={(next) => setSearchParams(next === 'kyc' ? { tab: 'kyc' } : {}, { replace: true })}
+      />
+
+      {tab === 'kyc' ? (
+        <KycPanel />
+      ) : (
+        <>
       <Card>
         <CardHeader title="Account information" description="Details associated with your account." />
         <CardBody className="space-y-5">
@@ -136,7 +158,14 @@ export default function ProfilePage() {
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-lg font-semibold text-slate-900 dark:text-white">{user.name}</p>
+              <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                {user.name}
+                {kyc.data?.status === 'approved' && (
+                  <Badge variant="success">
+                    <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> KYC verified
+                  </Badge>
+                )}
+              </p>
               <p className="truncate text-sm text-slate-500 dark:text-slate-400">{user.email}</p>
             </div>
           </div>
@@ -308,6 +337,8 @@ export default function ProfilePage() {
             </Button>
           </CardBody>
         </Card>
+      )}
+        </>
       )}
     </div>
   );
