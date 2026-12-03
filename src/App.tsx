@@ -61,6 +61,7 @@ const ReferralsPage = lazy(() => import('@/pages/affiliate/ReferralsPage'));
 const PayoutsPage = lazy(() => import('@/pages/affiliate/PayoutsPage'));
 
 const AdminKycPage = lazy(() => import('@/pages/admin/AdminKycPage'));
+const AdminBackupsPage = lazy(() => import('@/pages/admin/AdminBackupsPage'));
 const AdminRolesPage = lazy(() => import('@/pages/admin/AdminRolesPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
 const AdminPackagesPage = lazy(() => import('@/pages/admin/AdminPackagesPage'));
@@ -268,6 +269,7 @@ function AppRoutes() {
           <Route path="faqs" element={<AdminContentPage key="faqs" kind="faqs" />} />
           <Route path="community" element={<AdminContentPage key="community" kind="community" />} />
           <Route path="roles" element={<AdminRolesPage />} />
+          <Route path="backups" element={<AdminBackupsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="audit-log" element={<AdminAuditLogPage />} />
         </Route>

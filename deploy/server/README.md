@@ -61,6 +61,13 @@ the order. Receiving accounts are entered under Admin, Settings.
 
 ## Backups
 
+A super administrator can download one from **Admin, Backups**: a `.tar.gz`
+holding `database.sql` and `uploads/`, with nothing left on the server.
+
+The script below does the same on the server itself. To restore a downloaded
+archive, extract it, then feed `database.sql` to `psql` and copy `uploads/`
+back as in the restore steps below.
+
 Backups are run by hand; nothing is scheduled. On the server:
 
 ```bash

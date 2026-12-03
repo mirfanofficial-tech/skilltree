@@ -5,6 +5,7 @@ from app.api.v1 import (
     affiliate,
     auth,
     compat,
+    compat_backups,
     compat_content,
     compat_kyc,
     compat_roles,
@@ -28,3 +29,4 @@ router.include_router(compat.router)
 router.include_router(compat_content.router)
 router.include_router(compat_kyc.router)
 router.include_router(compat_roles.router)
+router.include_router(compat_backups.router)

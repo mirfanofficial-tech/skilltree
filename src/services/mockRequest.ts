@@ -728,6 +728,15 @@ export async function mockRequest<T>(
     return clone(staffOut(target)) as T;
   }
 
+  if (path === '/admin/backups' && method === 'POST') {
+    const actor = currentUser(db);
+    if (!isSuper(actor)) fail('Super administrator access required.', 403);
+    if (db.passwords[actor.email] !== body?.password) fail('That password is not correct.', 403);
+    addLog(db, 'backup.downloaded', 'Backup');
+    saveDb(db);
+    return clone({ ...db, passwords: undefined }) as T;
+  }
+
   // ---------- KYC ----------
   const ownStatus = (row?: KycDetail) => ({
     status: row?.status ?? 'not_submitted',

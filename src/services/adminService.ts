@@ -16,7 +16,7 @@ import type {
   Settings,
   User,
 } from '@/types';
-import { api } from './apiClient';
+import { api, downloadFile } from './apiClient';
 
 export type AdminParams = Record<string, string | number | boolean | undefined>;
 
@@ -71,5 +71,6 @@ export const adminService = {
   settings: () => api.get<Settings>('/admin/settings'),
   updateSettings: (payload: Settings) => api.put<Settings>('/admin/settings', payload),
   auditLogs: (params?: AdminParams) => api.get<Paginated<AuditLog>>('/admin/audit-logs', params),
+  downloadBackup: (password: string) => downloadFile('/admin/backups', { password }),
   resetDemo: () => api.post<{ success: boolean }>('/admin/demo/reset'),
 };

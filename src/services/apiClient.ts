@@ -114,6 +114,24 @@ export async function request<T>(
   }
 }
 
+/** Fetches a file from a protected endpoint; large files get a longer time limit. */
+export async function downloadFile(path: string, body: Record<string, unknown>): Promise<Blob> {
+  if (USE_MOCKS) {
+    return new Blob([JSON.stringify(await mockRequest('POST', path, body))], { type: 'application/json' });
+  }
+  try {
+    const { data } = await client.post<Blob>(path, body, { responseType: 'blob', timeout: 300_000 });
+    return data;
+  } catch (error) {
+    // The error body arrives as a file too; turn it back into JSON for the message.
+    const failed = error as AxiosError;
+    if (failed.response?.data instanceof Blob) {
+      failed.response.data = JSON.parse((await failed.response.data.text()) || '{}');
+    }
+    return toAxiosError(failed);
+  }
+}
+
 export const api = {
   get: <T>(path: string, params?: RequestOptions['params']) => request<T>('GET', path, { params }),
   post: <T>(path: string, body?: RequestOptions['body']) => request<T>('POST', path, { body }),
