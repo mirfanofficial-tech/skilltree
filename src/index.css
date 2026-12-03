@@ -1,0 +1,142 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    /* Lenis handles smoothing on public pages; dashboards keep native scrolling. */
+    scroll-behavior: auto;
+    color-scheme: light;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply m-0 min-w-[320px] bg-canvas text-ink-900 antialiased dark:bg-ink-950 dark:text-ink-50;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Bricolage Grotesque', Inter, ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    @apply bg-accent-300 text-ink-950;
+  }
+
+  :focus-visible {
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Page gutter shared by every public section. */
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Small uppercase label that sits above a section title. */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full border border-brand-200/80 bg-white/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-700 shadow-sm backdrop-blur dark:border-brand-800/70 dark:bg-ink-900/70 dark:text-brand-300;
+  }
+
+  /* Editorial display heading used by marketing sections. */
+  .section-title {
+    @apply font-display text-[2rem] font-semibold leading-[1.05] tracking-tight text-ink-900 dark:text-white sm:text-[2.5rem];
+  }
+
+  .section-lead {
+    @apply text-[15px] leading-relaxed text-ink-500 dark:text-ink-300;
+  }
+
+  /* Faint dot grid used behind hero and CTA panels. */
+  .dot-grid {
+    background-image: radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+
+  /* Hover underline for primary navigation links. */
+  .nav-link > [data-active]::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.3rem;
+    height: 2px;
+    border-radius: 9999px;
+    background-color: theme('colors.accent.400');
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 200ms ease-out;
+  }
+
+  .nav-link:hover > [data-active]::after,
+  .nav-link > [data-active='true']::after {
+    transform: scaleX(1);
+  }
+
+  /* Subtle label lift on focus without shifting the field layout. */
+  [data-form-field]:focus-within [data-form-label] {
+    transform: translateY(-2px);
+    color: theme('colors.brand.700');
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-ink-200 dark:bg-ink-800;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+/* Keep decorative motion calm when the user asks for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none !important;
+  }
+
+  .nav-link > [data-active]::after,
+  [data-form-label] {
+    transition: none !important;
+  }
+
+  [data-hot-toast] {
+    animation: none !important;
+  }
+}
+
+/* Simple print styles for invoices. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+}

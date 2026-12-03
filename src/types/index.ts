@@ -1,0 +1,291 @@
+/**
+ * Shared domain types. These mirror the shapes returned by the FastAPI backend.
+ * Keeping them in one place makes the mock layer and the real API layer interchangeable.
+ */
+
+export type Role = 'student' | 'affiliate' | 'admin';
+export type UserStatus = 'active' | 'suspended' | 'pending';
+export type PackageStatus = 'active' | 'inactive';
+export type CourseStatus = 'draft' | 'published';
+export type OrderStatus = 'pending' | 'approved' | 'paid' | 'rejected' | 'refunded';
+export type PaymentMethodType = 'gateway' | 'jazzcash' | 'easypaisa' | 'bank_transfer';
+export type AffiliateStatus = 'pending' | 'approved' | 'suspended';
+export type PayoutStatus = 'pending' | 'approved' | 'rejected' | 'paid';
+export type ReferralStatus = 'pending' | 'approved' | 'paid' | 'refunded';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  roles: Role[];
+  status: UserStatus;
+  emailVerified: boolean;
+  avatarUrl?: string;
+  createdAt: string;
+  affiliateCode?: string;
+}
+
+export interface Tokens {
+  accessToken: string;
+  refreshToken: string;
+  tokenType?: string;
+}
+
+export interface AuthResponse {
+  user: User;
+  tokens: Tokens;
+}
+
+export interface Lesson {
+  id: string;
+  courseId: string;
+  title: string;
+  description: string;
+  videoUrl: string;
+  durationSeconds: number;
+  isFree: boolean;
+  sortOrder: number;
+}
+
+export interface Course {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+  instructor: string;
+  status: CourseStatus;
+  sortOrder: number;
+  lessons: Lesson[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Package {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  /** Commission is 0-100 and is set per package by an admin. */
+  commissionPercent: number;
+  /** Whether the package is part of the network-marketing programme. */
+  networkMarketing: boolean;
+  /** Team commission is 0-100 and is paid to the upline team. */
+  teamCommissionPercent: number;
+  courseIds: string[];
+  courses: Course[];
+  status: PackageStatus;
+  featured: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Order {
+  id: string;
+  number: string;
+  userId: string;
+  packageId: string;
+  packageName: string;
+  amount: number;
+  currency: string;
+  commissionAmount: number;
+  affiliateId?: string;
+  affiliateCode?: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethodType;
+  paymentReference?: string;
+  proofUrl?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Referral {
+  id: string;
+  affiliateId: string;
+  orderId: string;
+  code: string;
+  date: string;
+  packageName: string;
+  orderAmount: number;
+  commission: number;
+  status: ReferralStatus;
+  currency: string;
+}
+
+export interface RankTier {
+  id: string;
+  name: string;
+  slug: string;
+  minSales: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface RankInput {
+  name: string;
+  slug: string;
+  minSales: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface AffiliateProfile {
+  id: string;
+  userId: string;
+  code: string;
+  status: AffiliateStatus;
+  clicks: number;
+  joinedAt: string;
+  user: Pick<User, 'id' | 'name' | 'email' | 'status'>;
+  earnings: {
+    pending: number;
+    approved: number;
+    paid: number;
+    total: number;
+  };
+  referralsCount: number;
+  totalSales: number;
+  rank: RankTier | null;
+  nextRank: RankTier | null;
+  rankProgress: number;
+  amountToNextRank: number;
+}
+
+export interface AffiliateDashboard {
+  profile: AffiliateProfile;
+  stats: {
+    clicks: number;
+    purchases: number;
+    conversionRate: number;
+    pending: number;
+    approved: number;
+    paid: number;
+    total: number;
+  };
+  monthly: Array<{ month: string; earnings: number; purchases: number }>;
+  recentReferrals: Referral[];
+}
+
+export interface Payout {
+  id: string;
+  affiliateId: string;
+  affiliateName: string;
+  amount: number;
+  currency: string;
+  status: PayoutStatus;
+  method: string;
+  accountDetails: string;
+  notes?: string;
+  requestedAt: string;
+  processedAt?: string;
+}
+
+export interface Enrollment {
+  id: string;
+  userId: string;
+  courseId: string;
+  courseTitle: string;
+  progressPercent: number;
+  completedLessons: string[];
+  lastLessonId?: string;
+  enrolledAt: string;
+}
+
+export interface PaymentMethod {
+  id: string;
+  name: string;
+  type: PaymentMethodType;
+  enabled: boolean;
+  description?: string;
+  /** Receiving account details for manual methods; omitted when not configured. */
+  accountName?: string;
+  accountNumber?: string;
+  bankName?: string;
+}
+
+export interface Settings {
+  defaultCommissionPercent: number;
+  refundWindowDays: number;
+  minimumPayout: number;
+  currency: string;
+  paymentMethods: PaymentMethod[];
+  supportEmail: string;
+}
+
+export interface PublicSettings {
+  minimumPayout: number;
+  currency: string;
+  paymentMethods: PaymentMethod[];
+  refundWindowDays: number;
+}
+
+export interface AuditLog {
+  id: string;
+  actor: string;
+  action: string;
+  entity: string;
+  entityId?: string;
+  details?: string;
+  timestamp: string;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminDashboard {
+  revenue: number;
+  orders: number;
+  newUsers: number;
+  activeAffiliates: number;
+  revenueSeries: Array<{ month: string; revenue: number; orders: number }>;
+  topPackages: Array<{ id: string; name: string; orders: number; revenue: number }>;
+  topAffiliates: Array<{ id: string; name: string; purchases: number; earnings: number }>;
+  recentOrders: Order[];
+  ordersByStatus: Array<{ status: OrderStatus; count: number }>;
+}
+
+export interface Invoice {
+  order: Order;
+  buyer: Pick<User, 'id' | 'name' | 'email'>;
+  issuedAt: string;
+  business: {
+    name: string;
+    email: string;
+    address: string;
+  };
+}
+
+export interface PackageInput {
+  name: string;
+  slug: string;
+  description: string;
+  price: number;
+  commissionPercent: number;
+  networkMarketing: boolean;
+  teamCommissionPercent: number;
+  courseIds: string[];
+  status: PackageStatus;
+  featured: boolean;
+  sortOrder: number;
+}
+
+export interface CourseInput {
+  title: string;
+  slug: string;
+  description: string;
+  category: string;
+  level: Course['level'];
+  instructor: string;
+  status: CourseStatus;
+  sortOrder: number;
+  lessons: Array<Omit<Lesson, 'id' | 'courseId'>>;
+}

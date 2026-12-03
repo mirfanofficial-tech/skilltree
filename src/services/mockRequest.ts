@@ -1,0 +1,956 @@
+/**
+ * In-memory mock backend.
+ *
+ * It implements the same REST contract as the FastAPI service so page components
+ * never need to know whether they are talking to mocks or the real API. Data is
+ * persisted in localStorage, which means admin edits survive page reloads.
+ */
+import { seedDatabase, type MockDatabase } from '@/data/seed';
+import type {
+  AffiliateDashboard,
+  AffiliateProfile,
+  AuditLog,
+  AuthResponse,
+  Course,
+  Enrollment,
+  Invoice,
+  Order,
+  Package,
+  Paginated,
+  PaymentMethodType,
+  PublicSettings,
+  Tokens,
+  User,
+} from '@/types';
+import { ApiError } from './errors';
+import { tokenStorage } from '@/utils/tokens';
+
+const DB_KEY = 'skilltree_mock_db_v2';
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type Params = Record<string, string | number | boolean | undefined>;
+type Body = Record<string, any> | undefined;
+
+function loadDb(): MockDatabase {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as MockDatabase;
+      if (parsed?.users?.length && parsed?.packages?.length) return parsed;
+    }
+  } catch {
+    // Fall through to a fresh seed when storage is unavailable or corrupt.
+  }
+  const fresh = seedDatabase();
+  saveDb(fresh);
+  return fresh;
+}
+
+function saveDb(db: MockDatabase) {
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  } catch {
+    // Storage may be full or blocked; the in-memory copy still works for this session.
+  }
+}
+
+export function resetMockDatabase() {
+  localStorage.removeItem(DB_KEY);
+  loadDb();
+}
+
+function delay() {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, 180 + Math.random() * 160);
+  });
+}
+
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}
+
+function publicUser(user: User): User {
+  const { ...safe } = user;
+  return safe;
+}
+
+function currentUser(db: MockDatabase): User {
+  const id = tokenStorage.mockUserId();
+  const user = db.users.find((item) => item.id === id);
+  if (!user) throw new ApiError('Your session has expired. Please sign in again.', 401);
+  if (user.status === 'suspended') throw new ApiError('This account has been suspended.', 403);
+  return user;
+}
+
+function maybeUser(db: MockDatabase): User | null {
+  const id = tokenStorage.mockUserId();
+  return db.users.find((item) => item.id === id) || null;
+}
+
+function tokensFor(user: User): Tokens {
+  const stamp = Date.now();
+  return {
+    accessToken: `mock.${user.id}.${stamp}`,
+    refreshToken: `mock-refresh.${user.id}.${stamp}`,
+    tokenType: 'Bearer',
+  };
+}
+
+function authResponse(user: User): AuthResponse {
+  return { user: publicUser(user), tokens: tokensFor(user) };
+}
+
+function fail(message: string, status = 400): never {
+  throw new ApiError(message, status);
+}
+
+function paginate<T>(items: T[], params: Params): Paginated<T> {
+  const page = Math.max(1, Number(params.page) || 1);
+  const pageSize = Math.max(1, Math.min(100, Number(params.pageSize) || 10));
+  const start = (page - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize };
+}
+
+function matches(value: string | undefined, search: unknown): boolean {
+  if (!search) return true;
+  return value?.toLowerCase().includes(String(search).toLowerCase()) ?? false;
+}
+
+function addLog(
+  db: MockDatabase,
+  action: string,
+  entity: string,
+  entityId?: string,
+  details?: string,
+) {
+  const actor = maybeUser(db)?.name || 'System';
+  const log: AuditLog = {
+    id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    actor,
+    action,
+    entity,
+    entityId,
+    details,
+    timestamp: new Date().toISOString(),
+  };
+  db.auditLogs.unshift(log);
+}
+
+function withCourses(db: MockDatabase, pkg: Package): Package {
+  return {
+    ...clone(pkg),
+    courses: pkg.courseIds
+      .map((id) => db.courses.find((course) => course.id === id))
+      .filter((course): course is Course => Boolean(course))
+      .map(clone),
+  };
+}
+
+function adjustEarnings(db: MockDatabase, affiliateId: string, bucket: 'pending' | 'approved' | 'paid', amount: number) {
+  const affiliate = db.affiliates.find((item) => item.id === affiliateId);
+  if (!affiliate) return;
+  affiliate.earnings[bucket] = Number((affiliate.earnings[bucket] + amount).toFixed(2));
+  affiliate.earnings.total = Number(
+    (affiliate.earnings.pending + affiliate.earnings.approved + affiliate.earnings.paid).toFixed(2),
+  );
+}
+
+function enrollUserInPackage(db: MockDatabase, order: Order) {
+  const pkg = db.packages.find((item) => item.id === order.packageId);
+  if (!pkg) return;
+  for (const courseId of pkg.courseIds) {
+    const exists = db.enrollments.find(
+      (item) => item.userId === order.userId && item.courseId === courseId,
+    );
+    if (exists) continue;
+    const course = db.courses.find((item) => item.id === courseId);
+    db.enrollments.push({
+      id: `e_${Date.now()}_${courseId}`,
+      userId: order.userId,
+      courseId,
+      courseTitle: course?.title || courseId,
+      progressPercent: 0,
+      completedLessons: [],
+      enrolledAt: new Date().toISOString(),
+    });
+  }
+}
+
+/** Resolve an affiliate code from a purchase body (the 30-day ref cookie is sent by checkout). */
+function resolveAffiliate(db: MockDatabase, code?: string) {
+  if (!code) return undefined;
+  return db.affiliates.find(
+    (item) => item.code.toLowerCase() === String(code).toLowerCase() && item.status === 'approved',
+  );
+}
+
+function affiliateForUser(db: MockDatabase, userId: string): AffiliateProfile {
+  let profile = db.affiliates.find((item) => item.userId === userId);
+  if (!profile) {
+    const user = db.users.find((item) => item.id === userId)!;
+    profile = {
+      id: `a_${Date.now()}`,
+      userId,
+      code: `${user.name.split(' ')[0].toUpperCase()}${Math.floor(100 + Math.random() * 900)}`,
+      status: 'pending',
+      clicks: 0,
+      joinedAt: new Date().toISOString(),
+      user: { id: user.id, name: user.name, email: user.email, status: user.status },
+      earnings: { pending: 0, approved: 0, paid: 0, total: 0 },
+      referralsCount: 0,
+      totalSales: 0,
+      rank: null,
+      nextRank: null,
+      rankProgress: 0,
+      amountToNextRank: 0,
+    };
+    db.affiliates.push(profile);
+  }
+  return profile;
+}
+
+function affiliateDashboard(db: MockDatabase, profile: AffiliateProfile): AffiliateDashboard {
+  const referrals = db.referrals.filter((item) => item.affiliateId === profile.id);
+  const recentReferrals = [...referrals]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 5)
+    .map(clone);
+  const monthlyMap = new Map<string, { month: string; earnings: number; purchases: number }>();
+  for (const referral of referrals) {
+    const key = referral.date.slice(0, 7);
+    const row = monthlyMap.get(key) || { month: key, earnings: 0, purchases: 0 };
+    if (referral.status !== 'refunded') {
+      row.earnings += referral.commission;
+      row.purchases += 1;
+    }
+    monthlyMap.set(key, row);
+  }
+  const monthly = [...monthlyMap.values()]
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .slice(-6)
+    .map((row) => ({
+      ...row,
+      month: new Date(`${row.month}-01`).toLocaleString('en-US', { month: 'short' }),
+      earnings: Number(row.earnings.toFixed(2)),
+    }));
+  const purchases = referrals.filter((item) => item.status !== 'refunded').length;
+  return {
+    profile: clone(profile),
+    stats: {
+      clicks: profile.clicks,
+      purchases,
+      conversionRate: profile.clicks ? Number(((purchases / profile.clicks) * 100).toFixed(2)) : 0,
+      pending: profile.earnings.pending,
+      approved: profile.earnings.approved,
+      paid: profile.earnings.paid,
+      total: profile.earnings.total,
+    },
+    monthly,
+    recentReferrals,
+  };
+}
+
+function adminDashboard(db: MockDatabase) {
+  const paidOrders = db.orders.filter((order) => ['paid', 'approved'].includes(order.status));
+  const revenue = paidOrders.reduce((sum, order) => sum + order.amount, 0);
+  const revenueMap = new Map<string, { month: string; revenue: number; orders: number }>();
+  for (const order of paidOrders) {
+    const key = order.createdAt.slice(0, 7);
+    const row = revenueMap.get(key) || { month: key, revenue: 0, orders: 0 };
+    row.revenue += order.amount;
+    row.orders += 1;
+    revenueMap.set(key, row);
+  }
+  const revenueSeries = [...revenueMap.values()]
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .slice(-6)
+    .map((row) => ({
+      ...row,
+      month: new Date(`${row.month}-01`).toLocaleString('en-US', { month: 'short' }),
+      revenue: Number(row.revenue.toFixed(2)),
+    }));
+
+  const packageMap = new Map<string, { id: string; name: string; orders: number; revenue: number }>();
+  for (const order of paidOrders) {
+    const row = packageMap.get(order.packageId) || { id: order.packageId, name: order.packageName, orders: 0, revenue: 0 };
+    row.orders += 1;
+    row.revenue += order.amount;
+    packageMap.set(order.packageId, row);
+  }
+
+  const affiliateMap = new Map<string, { id: string; name: string; purchases: number; earnings: number }>();
+  for (const referral of db.referrals) {
+    if (referral.status === 'refunded') continue;
+    const affiliate = db.affiliates.find((item) => item.id === referral.affiliateId);
+    if (!affiliate) continue;
+    const row = affiliateMap.get(affiliate.id) || { id: affiliate.id, name: affiliate.user.name, purchases: 0, earnings: 0 };
+    row.purchases += 1;
+    row.earnings += referral.commission;
+    affiliateMap.set(affiliate.id, row);
+  }
+
+  const statusOrder: Order['status'][] = ['pending', 'approved', 'paid', 'rejected', 'refunded'];
+  return {
+    revenue,
+    orders: db.orders.length,
+    newUsers: db.users.filter((user) => Date.now() - new Date(user.createdAt).getTime() < 30 * 86_400_000).length,
+    activeAffiliates: db.affiliates.filter((item) => item.status === 'approved').length,
+    revenueSeries,
+    topPackages: [...packageMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5),
+    topAffiliates: [...affiliateMap.values()].sort((a, b) => b.earnings - a.earnings).slice(0, 5),
+    recentOrders: [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6).map(clone),
+    ordersByStatus: statusOrder.map((status) => ({
+      status,
+      count: db.orders.filter((order) => order.status === status).length,
+    })),
+  };
+}
+
+/** Main router: mirrors the FastAPI endpoint paths used by the services layer. */
+export async function mockRequest<T>(
+  method: Method,
+  path: string,
+  body: Body = undefined,
+  params: Params = {},
+): Promise<T> {
+  await delay();
+  const db = loadDb();
+
+  // ---------- Authentication ----------
+  if (path === '/auth/register' && method === 'POST') {
+    const email = String(body?.email || '').toLowerCase().trim();
+    if (db.users.some((user) => user.email.toLowerCase() === email)) fail('An account with this email already exists.', 409);
+    const user: User = {
+      id: `u_${Date.now()}`,
+      name: String(body?.name || '').trim(),
+      email,
+      roles: ['student'],
+      status: 'active',
+      emailVerified: false,
+      createdAt: new Date().toISOString(),
+    };
+    db.users.push(user);
+    db.passwords[email] = String(body?.password || '');
+    saveDb(db);
+    return authResponse(user) as T;
+  }
+
+  if (path === '/auth/login' && method === 'POST') {
+    const email = String(body?.email || '').toLowerCase().trim();
+    const user = db.users.find((item) => item.email.toLowerCase() === email);
+    if (!user || db.passwords[email] !== body?.password) fail('Incorrect email or password.', 401);
+    if (user.status === 'suspended') fail('This account has been suspended.', 403);
+    saveDb(db);
+    return authResponse(user) as T;
+  }
+
+  if (path === '/auth/refresh' && method === 'POST') {
+    const user = currentUser(db);
+    return tokensFor(user) as T;
+  }
+
+  if (path === '/auth/me' && method === 'GET') return publicUser(currentUser(db)) as T;
+  if (path === '/auth/forgot-password' && method === 'POST') {
+    return { success: true, message: 'If that email exists, a reset link is on its way.' } as T;
+  }
+  if (path === '/auth/reset-password' && method === 'POST') {
+    const email = String(body?.email || '').toLowerCase().trim();
+    if (db.passwords[email] === undefined) fail('We could not reset that password.', 404);
+    db.passwords[email] = String(body?.password || '');
+    saveDb(db);
+    return { success: true, message: 'Your password has been reset.' } as T;
+  }
+  if (path === '/auth/verify-email' && method === 'POST') {
+    const user = currentUser(db);
+    user.emailVerified = true;
+    saveDb(db);
+    return { success: true, user: publicUser(user) } as T;
+  }
+
+  // ---------- Public catalog ----------
+  if (path === '/packages' && method === 'GET') {
+    let items = [...db.packages].sort((a, b) => a.sortOrder - b.sortOrder);
+    if (params.activeOnly) items = items.filter((item) => item.status === 'active');
+    if (params.featured) items = items.filter((item) => item.featured && item.status === 'active');
+    if (params.search) {
+      items = items.filter(
+        (item) => matches(item.name, params.search) || matches(item.description, params.search),
+      );
+    }
+    return paginate(items.map((item) => withCourses(db, item)), params) as T;
+  }
+
+  const packageSlug = path.match(/^\/packages\/([^/]+)$/);
+  if (packageSlug && method === 'GET') {
+    const pkg = db.packages.find((item) => item.slug === packageSlug[1] || item.id === packageSlug[1]);
+    if (!pkg) fail('Package not found.', 404);
+    return withCourses(db, pkg) as T;
+  }
+
+  if (path === '/courses' && method === 'GET') {
+    let items = [...db.courses].sort((a, b) => a.sortOrder - b.sortOrder);
+    if (params.publishedOnly) items = items.filter((item) => item.status === 'published');
+    if (params.packageId) {
+      const ids = String(params.packageId).split(',');
+      items = items.filter((item) => ids.includes(item.id));
+    }
+    if (params.search) {
+      items = items.filter((item) => matches(item.title, params.search) || matches(item.description, params.search));
+    }
+    return items.map(clone) as T;
+  }
+
+  const courseSlug = path.match(/^\/courses\/([^/]+)$/);
+  if (courseSlug && method === 'GET') {
+    const course = db.courses.find((item) => item.slug === courseSlug[1] || item.id === courseSlug[1]);
+    if (!course) fail('Course not found.', 404);
+    if (course.status !== 'published') {
+      const viewer = maybeUser(db);
+      if (!viewer?.roles.includes('admin')) fail('Course not found.', 404);
+    }
+    return clone(course) as T;
+  }
+
+  if (path === '/settings/public' && method === 'GET') {
+    const settings: PublicSettings = {
+      minimumPayout: db.settings.minimumPayout,
+      currency: db.settings.currency,
+      refundWindowDays: db.settings.refundWindowDays,
+      paymentMethods: db.settings.paymentMethods.filter((item) => item.enabled),
+    };
+    return settings as T;
+  }
+
+  if (path === '/contact' && method === 'POST') {
+    return { success: true, message: 'Thanks! We will reply within two business days.' } as T;
+  }
+
+  // ---------- Current user ----------
+  if (path === '/users/me' && method === 'GET') return publicUser(currentUser(db)) as T;
+  if (path === '/users/me' && method === 'PATCH') {
+    const user = currentUser(db);
+    const allowed = ['name', 'avatarUrl'] as const;
+    for (const key of allowed) {
+      if (body?.[key] !== undefined) (user as any)[key] = body[key];
+    }
+    saveDb(db);
+    return publicUser(user) as T;
+  }
+  if (path === '/users/me/change-password' && method === 'POST') {
+    const user = currentUser(db);
+    if (db.passwords[user.email] !== body?.currentPassword) fail('Your current password is incorrect.', 400);
+    if (String(body?.newPassword || '').length < 8) fail('New password must be at least 8 characters.', 400);
+    db.passwords[user.email] = body.newPassword;
+    saveDb(db);
+    return { success: true, message: 'Password updated.' } as T;
+  }
+  if (path === '/users/me/become-affiliate' && method === 'POST') {
+    const user = currentUser(db);
+    if (!user.roles.includes('affiliate')) user.roles.push('affiliate');
+    const profile = affiliateForUser(db, user.id);
+    user.affiliateCode = profile.code;
+    addLog(db, 'affiliate.requested', 'Affiliate', profile.id, 'User requested affiliate access');
+    saveDb(db);
+    return clone(profile) as T;
+  }
+
+  // ---------- Orders, invoices and enrollments ----------
+  if (path === '/orders' && method === 'POST') {
+    const user = currentUser(db);
+    const pkg = db.packages.find((item) => item.id === body?.packageId || item.slug === body?.packageId);
+    if (!pkg || pkg.status !== 'active') fail('This package is not available.', 404);
+    const requestedMethod = body?.paymentMethod as PaymentMethodType | undefined;
+    const manualMethods: PaymentMethodType[] = ['jazzcash', 'easypaisa', 'bank_transfer'];
+    const methodType: PaymentMethodType =
+      requestedMethod && manualMethods.includes(requestedMethod) ? requestedMethod : 'gateway';
+    const affiliate = resolveAffiliate(db, body?.affiliateCode);
+    const order: Order = {
+      id: `o_${Date.now()}`,
+      number: `SOF-${db.orders.length + 1001}`,
+      userId: user.id,
+      packageId: pkg.id,
+      packageName: pkg.name,
+      amount: pkg.price,
+      currency: pkg.currency,
+      commissionAmount: affiliate ? Number(((pkg.price * pkg.commissionPercent) / 100).toFixed(2)) : 0,
+      affiliateId: affiliate?.id,
+      affiliateCode: affiliate?.code,
+      status: methodType === 'gateway' ? 'paid' : 'pending',
+      paymentMethod: methodType,
+      paymentReference: methodType === 'gateway' ? `txn_${Date.now()}` : body?.paymentReference,
+      proofUrl: methodType === 'gateway' ? undefined : body?.proofUrl,
+      notes: body?.notes,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    db.orders.push(order);
+    if (affiliate) {
+      db.referrals.push({
+        id: `r_${Date.now()}`,
+        affiliateId: affiliate.id,
+        orderId: order.id,
+        code: affiliate.code,
+        date: order.createdAt,
+        packageName: pkg.name,
+        orderAmount: order.amount,
+        commission: order.commissionAmount,
+        status: order.status === 'paid' ? 'paid' : 'pending',
+        currency: order.currency,
+      });
+      affiliate.referralsCount += 1;
+      adjustEarnings(db, affiliate.id, order.status === 'paid' ? 'paid' : 'pending', order.commissionAmount);
+    }
+    if (order.status === 'paid') enrollUserInPackage(db, order);
+    addLog(db, 'order.created', 'Order', order.id, `${pkg.name} via ${methodType}`);
+    saveDb(db);
+    return clone(order) as T;
+  }
+
+  if (path === '/orders' && method === 'GET') {
+    const user = currentUser(db);
+    const items = db.orders
+      .filter((order) => order.userId === user.id)
+      .filter((order) => !params.status || order.status === params.status)
+      .filter((order) => matches(order.number, params.search) || matches(order.packageName, params.search))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return paginate(items.map(clone), params) as T;
+  }
+
+  const orderId = path.match(/^\/orders\/([^/]+)$/);
+  if (orderId && method === 'GET') {
+    const user = currentUser(db);
+    const order = db.orders.find((item) => item.id === orderId[1] || item.number === orderId[1]);
+    if (!order) fail('Order not found.', 404);
+    if (order.userId !== user.id && !user.roles.includes('admin')) fail('Order not found.', 404);
+    return clone(order) as T;
+  }
+
+  const invoiceMatch = path.match(/^\/orders\/([^/]+)\/invoice$/);
+  if (invoiceMatch && method === 'GET') {
+    const user = currentUser(db);
+    const order = db.orders.find((item) => item.id === invoiceMatch[1]);
+    if (!order) fail('Invoice not found.', 404);
+    if (order.userId !== user.id && !user.roles.includes('admin')) fail('Invoice not found.', 404);
+    const buyer = db.users.find((item) => item.id === order.userId)!;
+    const invoice: Invoice = {
+      order: clone(order),
+      buyer: { id: buyer.id, name: buyer.name, email: buyer.email },
+      issuedAt: order.createdAt,
+      business: {
+        name: 'skillTree',
+        email: db.settings.supportEmail,
+        address: 'Digital learning, delivered worldwide',
+      },
+    };
+    return invoice as T;
+  }
+
+  if (path === '/enrollments' && method === 'GET') {
+    const user = currentUser(db);
+    return db.enrollments.filter((item) => item.userId === user.id).map(clone) as T;
+  }
+
+  const enrollmentMatch = path.match(/^\/enrollments\/([^/]+)$/);
+  if (enrollmentMatch && method === 'GET') {
+    const user = currentUser(db);
+    const enrollment = db.enrollments.find(
+      (item) => item.userId === user.id && item.courseId === enrollmentMatch[1],
+    );
+    return (enrollment ? clone(enrollment) : null) as T;
+  }
+
+  if (path === '/lessons/complete' && method === 'POST') {
+    const user = currentUser(db);
+    const enrollment = db.enrollments.find(
+      (item) => item.userId === user.id && item.courseId === body?.courseId,
+    );
+    if (!enrollment) fail('You are not enrolled in this course.', 403);
+    const course = db.courses.find((item) => item.id === enrollment.courseId);
+    if (!course) fail('Course not found.', 404);
+    const lesson = course.lessons.find((item) => item.id === body?.lessonId);
+    if (!lesson) fail('Lesson not found.', 404);
+    if (!enrollment.completedLessons.includes(lesson.id)) enrollment.completedLessons.push(lesson.id);
+    enrollment.lastLessonId = lesson.id;
+    enrollment.progressPercent = Math.round((enrollment.completedLessons.length / course.lessons.length) * 100);
+    saveDb(db);
+    return clone(enrollment) as T;
+  }
+
+  // ---------- Affiliate area ----------
+  if (path === '/affiliate/me' && method === 'GET') {
+    const user = currentUser(db);
+    const profile = db.affiliates.find((item) => item.userId === user.id);
+    return (profile ? clone(profile) : null) as T;
+  }
+
+  if (path === '/affiliate/dashboard' && method === 'GET') {
+    const user = currentUser(db);
+    const profile = affiliateForUser(db, user.id);
+    return affiliateDashboard(db, profile) as T;
+  }
+
+  if (path === '/affiliate/referrals' && method === 'GET') {
+    const user = currentUser(db);
+    const profile = db.affiliates.find((item) => item.userId === user.id);
+    if (!profile) return paginate([], params) as T;
+    const items = db.referrals
+      .filter((item) => item.affiliateId === profile.id)
+      .filter((item) => !params.status || item.status === params.status)
+      .filter((item) => matches(item.packageName, params.search) || matches(item.code, params.search))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    return paginate(items.map(clone), params) as T;
+  }
+
+  if (path === '/affiliate/payouts' && method === 'GET') {
+    const user = currentUser(db);
+    const profile = db.affiliates.find((item) => item.userId === user.id);
+    if (!profile) return paginate([], params) as T;
+    const items = db.payouts
+      .filter((item) => item.affiliateId === profile.id)
+      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+    return paginate(items.map(clone), params) as T;
+  }
+
+  if (path === '/affiliate/payouts' && method === 'POST') {
+    const user = currentUser(db);
+    const profile = db.affiliates.find((item) => item.userId === user.id);
+    if (!profile || profile.status !== 'approved') fail('Your affiliate account is not approved yet.', 403);
+    const amount = Number(body?.amount);
+    if (!Number.isFinite(amount) || amount < db.settings.minimumPayout) {
+      fail(`Minimum payout is ${db.settings.currency} ${db.settings.minimumPayout}.`, 400);
+    }
+    if (amount > profile.earnings.approved) fail('Amount exceeds your approved earnings.', 400);
+    const payout = {
+      id: `po_${Date.now()}`,
+      affiliateId: profile.id,
+      affiliateName: profile.user.name,
+      amount,
+      currency: db.settings.currency,
+      status: 'pending' as const,
+      method: String(body?.method || 'Bank transfer'),
+      accountDetails: String(body?.accountDetails || ''),
+      requestedAt: new Date().toISOString(),
+    };
+    db.payouts.push(payout);
+    addLog(db, 'payout.requested', 'Payout', payout.id, `Requested ${amount} ${payout.currency}`);
+    saveDb(db);
+    return clone(payout) as T;
+  }
+
+  // ---------- Admin ----------
+  if (path === '/admin/dashboard' && method === 'GET') return adminDashboard(db) as T;
+
+  if (path === '/admin/packages' && method === 'GET') {
+    const items = [...db.packages]
+      .filter((item) => !params.status || item.status === params.status)
+      .filter((item) => matches(item.name, params.search) || matches(item.slug, params.search))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    return paginate(items.map((item) => withCourses(db, item)), params) as T;
+  }
+  if (path === '/admin/packages' && method === 'POST') {
+    const input = body!;
+    if (db.packages.some((item) => item.slug === input.slug)) fail('That slug is already in use.', 409);
+    const pkg: Package = {
+      id: `p_${Date.now()}`,
+      slug: input.slug,
+      name: input.name,
+      description: input.description,
+      price: Number(input.price),
+      currency: db.settings.currency,
+      commissionPercent: Number(input.commissionPercent),
+      networkMarketing: Boolean(input.networkMarketing),
+      teamCommissionPercent: Number(input.teamCommissionPercent || 0),
+      courseIds: input.courseIds || [],
+      courses: [],
+      status: input.status,
+      featured: Boolean(input.featured),
+      sortOrder: Number(input.sortOrder || db.packages.length + 1),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    db.packages.push(pkg);
+    addLog(db, 'package.created', 'Package', pkg.id, pkg.name);
+    saveDb(db);
+    return withCourses(db, pkg) as T;
+  }
+  const adminPackage = path.match(/^\/admin\/packages\/([^/]+)$/);
+  if (adminPackage && method === 'GET') {
+    const pkg = db.packages.find((item) => item.id === adminPackage[1] || item.slug === adminPackage[1]);
+    if (!pkg) fail('Package not found.', 404);
+    return withCourses(db, pkg) as T;
+  }
+  if (adminPackage && method === 'PUT') {
+    const pkg = db.packages.find((item) => item.id === adminPackage[1]);
+    if (!pkg) fail('Package not found.', 404);
+    Object.assign(pkg, body, {
+      price: Number(body?.price),
+      commissionPercent: Number(body?.commissionPercent),
+      networkMarketing: Boolean(body?.networkMarketing),
+      teamCommissionPercent: Number(body?.teamCommissionPercent || 0),
+      sortOrder: Number(body?.sortOrder),
+      updatedAt: new Date().toISOString(),
+    });
+    addLog(db, 'package.updated', 'Package', pkg.id, pkg.name);
+    saveDb(db);
+    return withCourses(db, pkg) as T;
+  }
+  const packageStatus = path.match(/^\/admin\/packages\/([^/]+)\/status$/);
+  if (packageStatus && method === 'PATCH') {
+    const pkg = db.packages.find((item) => item.id === packageStatus[1]);
+    if (!pkg) fail('Package not found.', 404);
+    pkg.status = body?.status === 'inactive' ? 'inactive' : 'active';
+    addLog(db, `package.${pkg.status}`, 'Package', pkg.id, pkg.name);
+    saveDb(db);
+    return withCourses(db, pkg) as T;
+  }
+  if (path === '/admin/packages/reorder' && method === 'POST') {
+    const ids: string[] = Array.isArray(body?.ids) ? body.ids : [];
+    ids.forEach((id, index) => {
+      const pkg = db.packages.find((item) => item.id === id);
+      if (pkg) pkg.sortOrder = index + 1;
+    });
+    saveDb(db);
+    return ids.map((id) => withCourses(db, db.packages.find((item) => item.id === id)!)) as T;
+  }
+
+  if (path === '/admin/courses' && method === 'GET') {
+    const items = [...db.courses]
+      .filter((item) => !params.status || item.status === params.status)
+      .filter((item) => matches(item.title, params.search))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    return paginate(items.map(clone), params) as T;
+  }
+  if (path === '/admin/courses' && method === 'POST') {
+    const input = body!;
+    if (db.courses.some((item) => item.slug === input.slug)) fail('That slug is already in use.', 409);
+    const id = `c_${Date.now()}`;
+    const course: Course = {
+      id,
+      slug: input.slug,
+      title: input.title,
+      description: input.description,
+      category: input.category,
+      level: input.level,
+      instructor: input.instructor,
+      status: input.status,
+      sortOrder: Number(input.sortOrder || db.courses.length + 1),
+      lessons: (input.lessons || []).map((lesson: any, index: number) => ({
+        ...lesson,
+        id: `l_${Date.now()}_${index}`,
+        courseId: id,
+        sortOrder: Number(lesson.sortOrder || index + 1),
+      })),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    db.courses.push(course);
+    addLog(db, 'course.created', 'Course', id, course.title);
+    saveDb(db);
+    return clone(course) as T;
+  }
+  const adminCourse = path.match(/^\/admin\/courses\/([^/]+)$/);
+  if (adminCourse && method === 'GET') {
+    const course = db.courses.find((item) => item.id === adminCourse[1] || item.slug === adminCourse[1]);
+    if (!course) fail('Course not found.', 404);
+    return clone(course) as T;
+  }
+  if (adminCourse && method === 'PUT') {
+    const course = db.courses.find((item) => item.id === adminCourse[1]);
+    if (!course) fail('Course not found.', 404);
+    const input = body!;
+    Object.assign(course, {
+      title: input.title,
+      slug: input.slug,
+      description: input.description,
+      category: input.category,
+      level: input.level,
+      instructor: input.instructor,
+      status: input.status,
+      sortOrder: Number(input.sortOrder),
+      updatedAt: new Date().toISOString(),
+    });
+    course.lessons = (input.lessons || []).map((lesson: any, index: number) => ({
+      ...lesson,
+      id: lesson.id || `l_${Date.now()}_${index}`,
+      courseId: course.id,
+      durationSeconds: Number(lesson.durationSeconds || 0),
+      sortOrder: Number(lesson.sortOrder || index + 1),
+      isFree: Boolean(lesson.isFree),
+    }));
+    addLog(db, 'course.updated', 'Course', course.id, course.title);
+    saveDb(db);
+    return clone(course) as T;
+  }
+  const courseStatus = path.match(/^\/admin\/courses\/([^/]+)\/status$/);
+  if (courseStatus && method === 'PATCH') {
+    const course = db.courses.find((item) => item.id === courseStatus[1]);
+    if (!course) fail('Course not found.', 404);
+    course.status = body?.status === 'draft' ? 'draft' : 'published';
+    addLog(db, `course.${course.status}`, 'Course', course.id, course.title);
+    saveDb(db);
+    return clone(course) as T;
+  }
+  const lessonReorder = path.match(/^\/admin\/courses\/([^/]+)\/lessons\/reorder$/);
+  if (lessonReorder && method === 'POST') {
+    const course = db.courses.find((item) => item.id === lessonReorder[1]);
+    if (!course) fail('Course not found.', 404);
+    const ids: string[] = Array.isArray(body?.ids) ? body.ids : [];
+    ids.forEach((id, index) => {
+      const lesson = course.lessons.find((item) => item.id === id);
+      if (lesson) lesson.sortOrder = index + 1;
+    });
+    course.lessons.sort((a, b) => a.sortOrder - b.sortOrder);
+    saveDb(db);
+    return clone(course) as T;
+  }
+
+  if (path === '/admin/users' && method === 'GET') {
+    const items = db.users
+      .filter((user) => !params.role || user.roles.includes(params.role as User['roles'][number]))
+      .filter((user) => !params.status || user.status === params.status)
+      .filter((user) => matches(user.name, params.search) || matches(user.email, params.search))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return paginate(items.map(publicUser), params) as T;
+  }
+  const adminUser = path.match(/^\/admin\/users\/([^/]+)$/);
+  if (adminUser && method === 'GET') {
+    const user = db.users.find((item) => item.id === adminUser[1]);
+    if (!user) fail('User not found.', 404);
+    return publicUser(user) as T;
+  }
+  const adminUserStatus = path.match(/^\/admin\/users\/([^/]+)\/status$/);
+  if (adminUserStatus && method === 'PATCH') {
+    const user = db.users.find((item) => item.id === adminUserStatus[1]);
+    if (!user) fail('User not found.', 404);
+    user.status = body?.status === 'suspended' ? 'suspended' : 'active';
+    addLog(db, `user.${user.status}`, 'User', user.id, user.email);
+    saveDb(db);
+    return publicUser(user) as T;
+  }
+
+  if (path === '/admin/orders' && method === 'GET') {
+    const items = db.orders
+      .filter((order) => !params.status || order.status === params.status)
+      .filter((order) => matches(order.number, params.search) || matches(order.packageName, params.search))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return paginate(items.map(clone), params) as T;
+  }
+  const adminOrder = path.match(/^\/admin\/orders\/([^/]+)$/);
+  if (adminOrder && method === 'GET') {
+    const order = db.orders.find((item) => item.id === adminOrder[1]);
+    if (!order) fail('Order not found.', 404);
+    return clone(order) as T;
+  }
+  const orderAction = path.match(/^\/admin\/orders\/([^/]+)\/(approve|refund|reject)$/);
+  if (orderAction && method === 'POST') {
+    const order = db.orders.find((item) => item.id === orderAction[1]);
+    if (!order) fail('Order not found.', 404);
+    const action = orderAction[2];
+    const affiliate = db.affiliates.find((item) => item.id === order.affiliateId);
+    const referral = db.referrals.find((item) => item.orderId === order.id);
+    if (action === 'approve') {
+      order.status = 'approved';
+      if (referral && referral.status === 'pending') {
+        referral.status = 'approved';
+        if (affiliate) {
+          adjustEarnings(db, affiliate.id, 'pending', -order.commissionAmount);
+          adjustEarnings(db, affiliate.id, 'approved', order.commissionAmount);
+        }
+      }
+      enrollUserInPackage(db, order);
+    } else if (action === 'refund') {
+      order.status = 'refunded';
+      if (referral && referral.status !== 'refunded') {
+        const previous = referral.status;
+        referral.status = 'refunded';
+        if (affiliate) adjustEarnings(db, affiliate.id, previous as 'pending' | 'approved', -order.commissionAmount);
+      }
+    } else {
+      order.status = 'rejected';
+      if (referral && referral.status === 'pending') {
+        referral.status = 'refunded';
+        if (affiliate) adjustEarnings(db, affiliate.id, 'pending', -order.commissionAmount);
+      }
+    }
+    order.updatedAt = new Date().toISOString();
+    order.notes = body?.notes ? String(body.notes) : order.notes;
+    addLog(db, `order.${action}`, 'Order', order.id, order.number);
+    saveDb(db);
+    return clone(order) as T;
+  }
+
+  if (path === '/admin/affiliates' && method === 'GET') {
+    const items = db.affiliates
+      .filter((item) => !params.status || item.status === params.status)
+      .filter((item) => matches(item.user.name, params.search) || matches(item.code, params.search));
+    return paginate(items.map(clone), params) as T;
+  }
+  const adminAffiliateStatus = path.match(/^\/admin\/affiliates\/([^/]+)\/status$/);
+  if (adminAffiliateStatus && method === 'PATCH') {
+    const affiliate = db.affiliates.find((item) => item.id === adminAffiliateStatus[1]);
+    if (!affiliate) fail('Affiliate not found.', 404);
+    affiliate.status = body?.status === 'suspended' ? 'suspended' : 'approved';
+    addLog(db, `affiliate.${affiliate.status}`, 'Affiliate', affiliate.id, affiliate.code);
+    saveDb(db);
+    return clone(affiliate) as T;
+  }
+  const affiliateReferrals = path.match(/^\/admin\/affiliates\/([^/]+)\/referrals$/);
+  if (affiliateReferrals && method === 'GET') {
+    const items = db.referrals.filter((item) => item.affiliateId === affiliateReferrals[1]);
+    return paginate(items.map(clone), params) as T;
+  }
+
+  if (path === '/admin/payouts' && method === 'GET') {
+    const items = db.payouts
+      .filter((item) => !params.status || item.status === params.status)
+      .filter((item) => matches(item.affiliateName, params.search) || matches(item.id, params.search))
+      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+    return paginate(items.map(clone), params) as T;
+  }
+  const adminPayout = path.match(/^\/admin\/payouts\/([^/]+)$/);
+  if (adminPayout && method === 'PATCH') {
+    const payout = db.payouts.find((item) => item.id === adminPayout[1]);
+    if (!payout) fail('Payout not found.', 404);
+    const next = body?.status;
+    if (!['pending', 'approved', 'rejected', 'paid'].includes(next)) fail('Invalid payout status.', 400);
+    const previous = payout.status;
+    payout.status = next;
+    payout.notes = body?.notes !== undefined ? String(body.notes) : payout.notes;
+    if (next === 'paid' && previous !== 'paid') {
+      payout.processedAt = new Date().toISOString();
+      const affiliate = db.affiliates.find((item) => item.id === payout.affiliateId);
+      if (affiliate) {
+        adjustEarnings(db, affiliate.id, 'approved', -payout.amount);
+        adjustEarnings(db, affiliate.id, 'paid', payout.amount);
+      }
+    }
+    addLog(db, `payout.${next}`, 'Payout', payout.id, payout.notes || payout.affiliateName);
+    saveDb(db);
+    return clone(payout) as T;
+  }
+
+  if (path === '/admin/settings' && method === 'GET') return clone(db.settings) as T;
+  if (path === '/admin/settings' && method === 'PUT') {
+    Object.assign(db.settings, body);
+    addLog(db, 'settings.updated', 'Settings', undefined, 'Platform settings updated');
+    saveDb(db);
+    return clone(db.settings) as T;
+  }
+
+  if (path === '/admin/audit-logs' && method === 'GET') {
+    const items = db.auditLogs
+      .filter((log) => !params.search || matches(log.action, params.search) || matches(log.actor, params.search) || matches(log.entity, params.search))
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+    return paginate(items.map(clone), params) as T;
+  }
+
+  if (path === '/admin/demo/reset' && method === 'POST') {
+    const fresh = seedDatabase();
+    localStorage.setItem(DB_KEY, JSON.stringify(fresh));
+    return { success: true } as T;
+  }
+
+  fail(`No mock handler for ${method} ${path}`, 404);
+}
+
+export type { Enrollment };

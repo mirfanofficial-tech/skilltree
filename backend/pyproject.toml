@@ -1,0 +1,60 @@
+[project]
+name = "sofskills-backend"
+version = "0.1.0"
+description = "SofSkills course platform API"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.32.0",
+  "pydantic>=2.9.0",
+  "pydantic-settings>=2.6.0",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "asyncpg>=0.30.0",
+  "aiosqlite>=0.20.0",
+  "alembic>=1.14.0",
+  "redis>=5.2.0",
+  "arq>=0.26.0",
+  "bcrypt>=4.2.0",
+  "pyjwt>=2.10.0",
+  "cryptography>=44.0.0",
+  "python-multipart>=0.0.20",
+  "email-validator>=2.2.0",
+  "aiosmtplib>=4.0.0",
+  "boto3>=1.35.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.24.0",
+  "httpx>=0.28.0",
+  "factory-boy>=3.3.0",
+  "ruff>=0.8.0",
+  "mypy>=1.14.0",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC"]
+ignore = [
+  "B008",   # FastAPI/Query/Depends calls in defaults are the framework idiom.
+  "E501",   # Long JSON field lines and router signatures stay readable enough.
+  "UP042",  # str + Enum keeps Pydantic/SQLAlchemy string values unchanged.
+  "UP046",  # PEP 695 generics are not adopted yet.
+  "UP047",  # PEP 695 type parameters are not adopted yet.
+]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["app/tests"]
+addopts = "-q"
