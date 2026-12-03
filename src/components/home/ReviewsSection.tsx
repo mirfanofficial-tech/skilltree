@@ -173,7 +173,7 @@ export function ReviewsSection({ index }: { index: number }) {
               ))}
             </div>
           </motion.div>
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-4">
+          <div className="mt-8 flex items-center justify-center gap-4 pb-1">
             <button
               type="button"
               onClick={() => setSlideIndex((slideIndex - 1 + slides.length) % slides.length)}
