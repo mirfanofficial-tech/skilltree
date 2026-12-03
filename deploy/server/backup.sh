@@ -1,6 +1,6 @@
 #!/bin/sh
 # Backs up SkillTree's database and uploaded receipts into ./backups.
-# Run from cron; it only talks to the containers of the compose file beside it.
+# Run by an administrator; it only talks to the containers of the compose file beside it.
 set -eu
 cd "$(dirname "$0")"
 umask 077

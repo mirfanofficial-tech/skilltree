@@ -61,12 +61,14 @@ the order. Receiving accounts are entered under Admin, Settings.
 
 ## Backups
 
-`backup.sh` writes the database and the uploaded receipts to
-`~/skilltree/backups` and keeps 14 days. Schedule it with `crontab -e`:
+Backups are run by hand; nothing is scheduled. On the server:
 
+```bash
+~/skilltree/backup.sh
 ```
-30 21 * * * /home/ubuntu/skilltree/backup.sh >> /home/ubuntu/skilltree/backups/backup.log 2>&1
-```
+
+It writes the database and the uploaded receipts to `~/skilltree/backups`, and
+removes copies older than 14 days after a successful run.
 
 Backups on the same disk do not survive losing the server, so copy them
 elsewhere. Keep a copy of `.env` too, stored apart from them: without
