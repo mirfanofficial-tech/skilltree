@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig*.json
+!tailwind.config.js
+!postcss.config.js
+!frontend.nginx.conf
+!public
+!src
