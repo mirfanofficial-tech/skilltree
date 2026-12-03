@@ -213,17 +213,20 @@ Ruff ignores `B008` (`Depends`/`Query` in defaults is the FastAPI idiom), `E501`
 
 ## Docker / deployment
 
-The compose stack provides PostgreSQL, Redis, the API, the ARQ worker, and nginx on port `8080`.
+The compose stack (project name `skilltree`) provides PostgreSQL, Redis, the API, the ARQ worker, nginx on port `8080`, and the Vite frontend on port `5173`. It reads `backend/.env`, so create that file first.
 
 ```powershell
 cd backend
+copy .env.example .env   # first run only
 docker compose up -d --build
-docker compose logs -f api worker
+docker compose logs -f api frontend
 ```
 
 - The API container runs `scripts/entrypoint.sh`: `alembic upgrade head`, optional seed when `SEED_ON_START=true`, then uvicorn.
 - `api` is published on `8000`; nginx proxies `/api`, `/docs`, `/openapi.json`, `/health`, and `/uploads` on `8080`.
 - Uploads are shared between `api` and nginx through the `uploads_data` volume.
+- `frontend` installs npm packages into its own volume on start-up, so the first run takes a few minutes. Open `http://localhost:5173`. It is a development server and is not meant for production.
+- `worker` starts once the API is healthy, so migrations run only once.
 - `postgres_data` persists the database. Back it up before upgrades.
 
 Before a production deploy:
