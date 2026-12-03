@@ -15,7 +15,7 @@ export function StatsSection({ index }: { index: number }) {
   return (
     <SectionReveal
       index={index}
-      aria-label="skillTree by the numbers"
+      aria-label="SkillTree by the numbers"
       className="relative z-10 mx-auto -mt-6 w-full max-w-7xl px-4 sm:px-6 lg:px-8"
     >
       <Stagger className="relative grid overflow-hidden rounded-[1.75rem] bg-ink-950 text-white shadow-lift sm:grid-cols-2 lg:grid-cols-4">

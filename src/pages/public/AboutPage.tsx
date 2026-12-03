@@ -79,7 +79,7 @@ export default function AboutPage() {
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> About skillTree
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> About SkillTree
               </span>
               <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
                 Skills you can use, not just watch.
@@ -146,7 +146,7 @@ export default function AboutPage() {
               Make useful learning easy to start and easy to finish
             </h2>
             <p className="mt-4 leading-relaxed text-ink-600 dark:text-ink-300">
-              Too much online learning ends as a shelf of half-watched videos. skillTree takes a different approach:
+              Too much online learning ends as a shelf of half-watched videos. SkillTree takes a different approach:
               small, well-structured courses grouped into packages with a clear outcome. You can preview a lesson, see
               the price before you commit and track progress in one place.
             </p>
@@ -300,7 +300,7 @@ export default function AboutPage() {
               Browse packages <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link to="/register" className={buttonClasses('outline', 'md', 'border-white/30 bg-white/10 text-white hover:bg-white/20')}>
-              Join skillTree
+              Join SkillTree
             </Link>
           </div>
         </Card>

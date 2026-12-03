@@ -110,7 +110,7 @@ export function StartPopup({ open = true, onSubmit, onClose }: StartPopupProps) 
             />
           </FormField>
         </div>
-        <FormField label="What brings you to skillTree?" htmlFor="start-message">
+        <FormField label="What brings you to SkillTree?" htmlFor="start-message">
           <Textarea
             id="start-message"
             name="message"

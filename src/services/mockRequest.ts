@@ -575,7 +575,7 @@ export async function mockRequest<T>(
       buyer: { id: buyer.id, name: buyer.name, email: buyer.email },
       issuedAt: order.createdAt,
       business: {
-        name: 'skillTree',
+        name: 'SkillTree',
         email: db.settings.supportEmail,
         address: 'Digital learning, delivered worldwide',
       },

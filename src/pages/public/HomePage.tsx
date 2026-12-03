@@ -144,7 +144,7 @@ export default function HomePage() {
             </StaggerItem>
             <StaggerItem>
               <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-ink-600 dark:text-ink-300 sm:text-base">
-                skillTree bundles focused, project-based courses into packages you can actually finish. Learn at your
+                SkillTree bundles focused, project-based courses into packages you can actually finish. Learn at your
                 own pace, then earn one-level commission when you share a package you believe in.
               </p>
             </StaggerItem>

@@ -32,7 +32,7 @@ export default function RefundPolicyPage() {
       <PageHeader
         eyebrow="Legal"
         title="Refund policy"
-        description="When and how to request a refund for a skillTree package purchase."
+        description="When and how to request a refund for a SkillTree package purchase."
       />
       <p className="mt-3 text-xs text-ink-500 dark:text-ink-400">Last updated {formatDate('2026-01-15')}</p>
 

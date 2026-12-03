@@ -63,7 +63,7 @@ export function Footer() {
               <div className="mt-6 flex items-center gap-2">
                 <motion.a
                   href="mailto:hello@skilltree.com"
-                  aria-label="Email skillTree"
+                  aria-label="Email SkillTree"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-ink-300 transition-colors hover:border-accent-300/60 hover:text-accent-300"
                   whileHover={reduced ? undefined : { scale: 1.08 }}
                   transition={{ duration: 0.2 }}
@@ -72,7 +72,7 @@ export function Footer() {
                 </motion.a>
                 <Link
                   to="/contact"
-                  aria-label="Contact skillTree"
+                  aria-label="Contact SkillTree"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-ink-300 transition-colors hover:border-accent-300/60 hover:text-accent-300"
                 >
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
@@ -99,7 +99,7 @@ export function Footer() {
             ))}
           </Stagger>
           <div className="relative mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-ink-400 sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} skillTree. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} SkillTree. All rights reserved.</p>
             <p className="max-w-md text-pretty">
               Commission is paid on actual package sales only — never on recruitment.
             </p>

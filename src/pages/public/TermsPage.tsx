@@ -20,7 +20,7 @@ export default function TermsPage() {
       <PageHeader
         eyebrow="Legal"
         title="Terms of service"
-        description="Plain-language terms for using skillTree, buying a package and joining the affiliate programme."
+        description="Plain-language terms for using SkillTree, buying a package and joining the affiliate programme."
       />
       <p className="mt-3 text-xs text-ink-500 dark:text-ink-400">Last updated {formatDate('2026-01-15')}</p>
 
@@ -111,7 +111,7 @@ export default function TermsPage() {
 
           <LegalSection index={6} id="terms-content" title="7. Content ownership">
             <p>
-              Course materials, artwork and platform content belong to skillTree or our instructors. You may view them
+              Course materials, artwork and platform content belong to SkillTree or our instructors. You may view them
               for personal learning and may not copy, resell or publicly republish them without written permission.
             </p>
           </LegalSection>

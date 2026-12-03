@@ -44,7 +44,7 @@ export default function RegisterPage() {
   const onSubmit = async (values: RegisterValues) => {
     try {
       await registerUser({ name: values.name, email: values.email, password: values.password });
-      notify.success('Your account is ready. Welcome to skillTree!');
+      notify.success('Your account is ready. Welcome to SkillTree!');
       navigate('/dashboard', { replace: true });
     } catch (error) {
       const message = errorMessage(error);

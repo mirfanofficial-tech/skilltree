@@ -20,7 +20,7 @@ export default function PrivacyPage() {
       <PageHeader
         eyebrow="Legal"
         title="Privacy policy"
-        description="What information skillTree collects, why we use it and the choices you have."
+        description="What information SkillTree collects, why we use it and the choices you have."
       />
       <p className="mt-3 text-xs text-ink-500 dark:text-ink-400">Last updated {formatDate('2026-01-15')}</p>
 
@@ -106,7 +106,7 @@ export default function PrivacyPage() {
 
           <LegalSection index={6} id="privacy-children" title="7. Children">
             <p>
-              skillTree is intended for learners who can enter into a purchase agreement. We do not knowingly collect
+              SkillTree is intended for learners who can enter into a purchase agreement. We do not knowingly collect
               personal information from young children. Guardians who believe a child has provided information can
               contact us for removal.
             </p>
