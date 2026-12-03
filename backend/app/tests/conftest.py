@@ -175,3 +175,25 @@ async def create_paid_order(
     db.add(order)
     await db.flush()
     return order
+
+
+RECEIPT = "data:image/png;base64,iVBORw0KGgo="
+
+
+async def buy_and_approve(client, db, buyer_headers: dict[str, str], body: dict) -> dict:
+    """Place a manually paid order and have an administrator approve it."""
+    placed = await client.post(
+        "/api/v1/compat/orders",
+        headers=buyer_headers,
+        json={"paymentMethod": "jazzcash", "proofUrl": RECEIPT, **body},
+    )
+    assert placed.status_code == 201, placed.text
+    assert placed.json()["status"] == "pending"
+    admin = await create_user(db, f"approver-{placed.json()['id'][:8]}@example.com", UserRole.ADMIN)
+    await db.commit()
+    approved = await client.post(
+        f"/api/v1/compat/admin/orders/{placed.json()['id']}/approve", headers=auth_headers(admin), json={}
+    )
+    assert approved.status_code == 200, approved.text
+    return approved.json()
+

@@ -67,9 +67,20 @@ services:
       - "${PORT:-8090}:80"
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # The other application's HTTPS proxy reaches this container by this name.
+    networks:
+      default:
+      proxy:
+        aliases:
+          - skilltree-web
     depends_on:
       api:
         condition: service_healthy
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-royal-vacation_default}
 
 volumes:
   postgres_data:

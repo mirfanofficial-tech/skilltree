@@ -6,7 +6,7 @@ router serves that exact contract from the real SQL database and services, so
 the UI no longer needs a localStorage mock backend.
 
 All writes go through the same services used by the native API.  In particular,
-a paid gateway order calls ``order_service.fulfill_paid_order`` which creates
+approving a manual payment calls ``order_service.fulfill_paid_order`` which creates
 enrollments and exactly one single-level commission in the same transaction.
 """
 
@@ -400,14 +400,21 @@ def order_out(order: Order, request: Request) -> dict[str, Any]:
 
 async def frontend_settings(db: AsyncSession) -> dict[str, Any]:
     raw = await setting_service.get_all(db)
-    enabled = raw.get("enabled_payment_methods") or list(DEFAULT_PAYMENT_METHODS)
+    enabled = raw.get("enabled_payment_methods")
+    if enabled is None:
+        enabled = list(DEFAULT_PAYMENT_METHODS)
     if isinstance(enabled, str):
         enabled = [item.strip() for item in enabled.split(",") if item.strip()]
     enabled_set = set(enabled)
 
+    saved = raw.get("payment_accounts") or {}
+
     def destination(key: str) -> dict[str, str]:
-        """Non-empty receiving account details for a manual payment method."""
-        raw_fields = {
+        """Non-empty receiving account details for a manual payment method.
+
+        Details saved in the admin panel replace the environment defaults.
+        """
+        raw_fields = saved[key] if key in saved else {
             "jazzcash": {
                 "accountName": settings.JAZZCASH_ACCOUNT_NAME,
                 "accountNumber": settings.JAZZCASH_NUMBER,
@@ -937,11 +944,16 @@ async def create_order(
 ):
     package = await resolve_package(db, body.get("packageId") or body.get("package_id"))
     ref = body.get("affiliateCode") or body.get("affiliate_code") or body.get("refCode")
-    method = str(body.get("paymentMethod") or "gateway")
-    if method not in PAYMENT_METHODS:
-        raise ValidationError("Invalid payment method.")
+    method = str(body.get("paymentMethod") or "")
+    # Only methods offered at checkout are accepted; all of them are paid outside the platform.
+    offered = (await frontend_settings(db))["paymentMethods"]
+    if not any(item["id"] == method and item["enabled"] for item in offered):
+        raise ValidationError("This payment method is not available.")
     reference = str(body.get("paymentReference") or "").strip()
-    if method != "gateway" and reference:
+    receipt = str(body.get("proofUrl") or "")
+    if not re.match(r"data:image/(png|jpeg|webp);base64,", receipt):
+        raise ValidationError("Upload an image of your payment receipt.")
+    if reference:
         duplicate = await db.scalar(select(Payment.id).where(Payment.gateway_ref == reference[:160]))
         if duplicate is not None:
             raise ConflictError("This payment reference has already been submitted.")
@@ -953,29 +965,20 @@ async def create_order(
     )
     order.notes = str(body.get("notes") or "")[:1000] or None
 
-    if method == "gateway":
-        order = await order_service.fulfill_paid_order(
-            db,
-            order.id,
-            gateway_ref=f"gtw_{uuid4().hex}",
-            method="gateway",
+    proof_key = await save_proof(receipt)
+    prefix = MANUAL_REFERENCE_PREFIXES[method]
+    db.add(
+        Payment(
+            order_id=order.id,
+            method=method,
+            gateway_ref=reference[:160] or f"{prefix}_{uuid4().hex}",
             amount=order.amount,
+            status=PaymentStatus.PENDING,
+            proof_url=proof_key,
         )
-    else:
-        proof_key = await save_proof(body.get("proofUrl"))
-        prefix = MANUAL_REFERENCE_PREFIXES.get(method, "manual")
-        db.add(
-            Payment(
-                order_id=order.id,
-                method=method,
-                gateway_ref=reference[:160] or f"{prefix}_{uuid4().hex}",
-                amount=order.amount,
-                status=PaymentStatus.PENDING,
-                proof_url=proof_key,
-            )
-        )
-        await db.commit()
-        await db.refresh(order)
+    )
+    await db.commit()
+    await db.refresh(order)
 
     order = await db.scalar(order_query().where(Order.id == order.id))
     if order is None:  # pragma: no cover - defensive
@@ -2174,6 +2177,27 @@ async def admin_settings(
     return await frontend_settings(db)
 
 
+ACCOUNT_FIELDS = {"accountName": 80, "accountNumber": 60, "bankName": 80}
+
+
+def payment_accounts(methods: list[Any]) -> dict[str, dict[str, str]]:
+    """Receiving account details sent with the admin's payment method list."""
+    accounts: dict[str, dict[str, str]] = {}
+    for item in methods:
+        if not isinstance(item, dict) or str(item.get("type")) not in DEFAULT_PAYMENT_METHODS:
+            continue
+        if not any(name in item for name in ACCOUNT_FIELDS):
+            continue
+        entry: dict[str, str] = {}
+        for name, limit in ACCOUNT_FIELDS.items():
+            value = str(item.get(name) or "").strip()
+            if len(value) > limit:
+                raise ValidationError("A payment account detail is too long.")
+            entry[name] = value
+        accounts[str(item["type"])] = entry
+    return accounts
+
+
 @router.put("/admin/settings")
 async def admin_update_settings(
     body: dict[str, Any],
@@ -2209,6 +2233,12 @@ async def admin_update_settings(
         enabled = [key for key in DEFAULT_PAYMENT_METHODS if key in requested]
         await setting_service.set_value(db, "enabled_payment_methods", enabled)
         changes["enabled_payment_methods"] = enabled
+        accounts = payment_accounts(methods)
+        if accounts:
+            merged = {**(await setting_service.get(db, "payment_accounts", {}) or {}), **accounts}
+            await setting_service.set_value(db, "payment_accounts", merged)
+            # Recorded so a changed payment destination can be traced to an administrator.
+            changes["payment_accounts"] = accounts
     await audit(db, admin, "settings.updated", "Settings", None, changes)
     await db.commit()
     return await frontend_settings(db)

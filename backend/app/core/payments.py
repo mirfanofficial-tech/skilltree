@@ -1,8 +1,8 @@
 """Canonical payment-method definitions shared across the API and services.
 
-All methods except ``gateway`` are confirmed manually: the buyer submits a
-transaction reference and proof, the order stays pending, and an admin approves
-it.  Keeping the list here avoids the method names drifting between checkout,
+Buyers pay outside the platform and upload a receipt; the order stays pending
+until an admin approves it. ``gateway`` is no longer offered at checkout and is
+kept only so that older orders and the signed webhook still read correctly.  Keeping the list here avoids the method names drifting between checkout,
 settings, seed data and the admin approval path.
 """
 
@@ -13,7 +13,7 @@ MANUAL_PAYMENT_METHODS: frozenset[str] = frozenset({"bank_transfer", "jazzcash",
 PAYMENT_METHODS: frozenset[str] = MANUAL_PAYMENT_METHODS | {GATEWAY_METHOD}
 
 # Checkout order and the order used by the admin settings screen.
-DEFAULT_PAYMENT_METHODS: tuple[str, ...] = ("gateway", "jazzcash", "easypaisa", "bank_transfer")
+DEFAULT_PAYMENT_METHODS: tuple[str, ...] = ("jazzcash", "easypaisa", "bank_transfer")
 
 PAYMENT_METHOD_LABELS: dict[str, str] = {
     "gateway": "Card / instant gateway",

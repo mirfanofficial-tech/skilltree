@@ -47,8 +47,18 @@ approved automatically: an administrator uses **Affiliates → Approve due
 commissions**, and the action is recorded in the audit log. Old referral clicks
 are not purged, and login attempt counts reset when the API restarts.
 
+## Domain and HTTPS
+
+The web container also joins the network of an HTTPS proxy already running on
+the server (`PROXY_NETWORK`, default `royal-vacation_default`) as
+`skilltree-web`. The proxy needs its own site block pointing at
+`skilltree-web:80`; that configuration belongs to the other application.
+
+## Payments
+
+Buyers pay outside the platform and upload a receipt; an administrator approves
+the order. Receiving accounts are entered under Admin, Settings.
+
 ## Before real members use it
 
-The "gateway" payment method marks an order paid without taking money, the site
-is plain HTTP until a domain with HTTPS is added, and there are no scheduled
-database backups.
+There are no scheduled database backups yet.

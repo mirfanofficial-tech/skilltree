@@ -52,6 +52,7 @@ function loadDb(): MockDatabase {
         parsed.faqs ??= defaults.faqs;
         parsed.community ??= defaults.community;
         parsed.kyc ??= defaults.kyc;
+        parsed.settings.paymentMethods = parsed.settings.paymentMethods.filter((item) => item.type !== 'gateway');
         return parsed;
       }
     }
@@ -525,8 +526,9 @@ export async function mockRequest<T>(
     if (!pkg || pkg.status !== 'active') fail('This package is not available.', 404);
     const requestedMethod = body?.paymentMethod as PaymentMethodType | undefined;
     const manualMethods: PaymentMethodType[] = ['jazzcash', 'easypaisa', 'bank_transfer'];
-    const methodType: PaymentMethodType =
-      requestedMethod && manualMethods.includes(requestedMethod) ? requestedMethod : 'gateway';
+    if (!requestedMethod || !manualMethods.includes(requestedMethod)) fail('This payment method is not available.', 422);
+    if (!body?.proofUrl) fail('Upload an image of your payment receipt.', 422);
+    const methodType: PaymentMethodType = requestedMethod;
     const affiliate = resolveAffiliate(db, body?.affiliateCode);
     const order: Order = {
       id: `o_${Date.now()}`,
@@ -539,10 +541,10 @@ export async function mockRequest<T>(
       commissionAmount: affiliate ? Number(((pkg.price * pkg.commissionPercent) / 100).toFixed(2)) : 0,
       affiliateId: affiliate?.id,
       affiliateCode: affiliate?.code,
-      status: methodType === 'gateway' ? 'paid' : 'pending',
+      status: 'pending',
       paymentMethod: methodType,
-      paymentReference: methodType === 'gateway' ? `txn_${Date.now()}` : body?.paymentReference,
-      proofUrl: methodType === 'gateway' ? undefined : body?.proofUrl,
+      paymentReference: body?.paymentReference,
+      proofUrl: body?.proofUrl,
       notes: body?.notes,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -558,13 +560,12 @@ export async function mockRequest<T>(
         packageName: pkg.name,
         orderAmount: order.amount,
         commission: order.commissionAmount,
-        status: order.status === 'paid' ? 'paid' : 'pending',
+        status: 'pending',
         currency: order.currency,
       });
       affiliate.referralsCount += 1;
-      adjustEarnings(db, affiliate.id, order.status === 'paid' ? 'paid' : 'pending', order.commissionAmount);
+      adjustEarnings(db, affiliate.id, 'pending', order.commissionAmount);
     }
-    if (order.status === 'paid') enrollUserInPackage(db, order);
     addLog(db, 'order.created', 'Order', order.id, `${pkg.name} via ${methodType}`);
     saveDb(db);
     return clone(order) as T;

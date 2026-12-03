@@ -4,7 +4,7 @@ from uuid import UUID
 from app.models.affiliate import Affiliate, AffiliateStatus
 from app.models.package import Package
 from app.models.user import UserRole
-from app.tests.conftest import create_user
+from app.tests.conftest import buy_and_approve, create_user
 
 BASE = "/api/v1/compat"
 
@@ -43,12 +43,12 @@ async def test_referrals_show_and_search_buyer_details(client, db_session):
     await create_user(db_session, "board-buyer@example.com", UserRole.STUDENT)
     await db_session.commit()
 
-    order = await client.post(
-        f"{BASE}/orders",
-        json={"packageId": str(package.id), "paymentMethod": "gateway", "affiliateCode": profile["code"]},
-        headers=await sign_in("board-buyer@example.com"),
+    await buy_and_approve(
+        client,
+        db_session,
+        await sign_in("board-buyer@example.com"),
+        {"packageId": str(package.id), "affiliateCode": profile["code"]},
     )
-    assert order.status_code == 201, order.text
 
     found = (await client.get(f"{BASE}/affiliate/referrals?search=board-buyer", headers=headers)).json()
     assert found["total"] == 1

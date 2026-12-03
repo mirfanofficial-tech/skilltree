@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, CreditCard, Landmark, ShieldAlert, Smartphone } from 'lucide-react';
+import { ArrowLeft, Landmark, Smartphone } from 'lucide-react';
 import { z } from 'zod';
 import { Reveal } from '@/components/animation/Reveal';
 import { SlideFade } from '@/components/animation/SlideFade';
@@ -19,7 +19,6 @@ import { EmptyState, ErrorState, PageLoading } from '@/components/ui/States';
 import { catalogService } from '@/services/catalogService';
 import { orderService } from '@/services/orderService';
 import { formatCurrency, formatDuration, titleCase } from '@/utils/format';
-import { isManualPaymentMethod } from '@/utils/payment';
 import { getRefCookie } from '@/utils/referral';
 import { notify } from '@/utils/toast';
 
@@ -47,60 +46,15 @@ const MANUAL_METHOD_COPY = {
   },
 } as const;
 
-const checkoutSchema = z
-  .object({
-    paymentMethod: z.enum(['gateway', 'jazzcash', 'easypaisa', 'bank_transfer']),
-    cardNumber: z.string(),
-    expiry: z.string(),
-    cvc: z.string(),
-    proofUrl: z.string(),
-    paymentReference: z.string(),
-    notes: z.string().max(500, 'Please keep notes under 500 characters.'),
-  })
-  .superRefine((values, ctx) => {
-    if (values.paymentMethod === 'gateway') {
-      const digits = values.cardNumber.replace(/\s/g, '');
-      if (!/^\d{13,19}$/.test(digits)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['cardNumber'],
-          message: 'Enter a demo card number with 13–19 digits.',
-        });
-      }
-      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(values.expiry.trim())) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['expiry'],
-          message: 'Use MM/YY format.',
-        });
-      }
-      if (!/^\d{3,4}$/.test(values.cvc.trim())) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['cvc'],
-          message: 'Enter the 3 or 4 digit security code.',
-        });
-      }
-    } else {
-      if (!values.proofUrl) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['proofUrl'],
-          message: 'Attach an image of your payment proof.',
-        });
-      }
-      if (!values.paymentReference.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['paymentReference'],
-          message: 'Enter the transaction ID or payment reference.',
-        });
-      }
-    }
-  });
+const checkoutSchema = z.object({
+  paymentMethod: z.enum(['jazzcash', 'easypaisa', 'bank_transfer']),
+  proofUrl: z.string().min(1, 'Attach an image of your payment receipt.'),
+  paymentReference: z.string().trim().min(1, 'Enter the transaction ID or payment reference.'),
+  notes: z.string().max(500, 'Please keep notes under 500 characters.'),
+});
 type CheckoutValues = z.infer<typeof checkoutSchema>;
 
-/** Package purchase flow with demo card validation and manual payment proof upload. */
+/** Buyers pay outside the platform, then upload the receipt for an admin to verify. */
 export default function CheckoutPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -117,7 +71,7 @@ export default function CheckoutPage() {
     queryFn: catalogService.publicSettings,
   });
 
-  const methods = settingsQuery.data?.paymentMethods ?? [];
+  const methods = (settingsQuery.data?.paymentMethods ?? []).filter((method) => method.type !== 'gateway');
   const {
     register,
     control,
@@ -128,17 +82,14 @@ export default function CheckoutPage() {
   } = useForm<CheckoutValues>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
-      paymentMethod: 'gateway',
-      cardNumber: '',
-      expiry: '',
-      cvc: '',
+      paymentMethod: 'jazzcash',
       proofUrl: '',
       paymentReference: '',
       notes: '',
     },
   });
   const paymentMethod = watch('paymentMethod');
-  const manualCopy = paymentMethod === 'gateway' ? null : MANUAL_METHOD_COPY[paymentMethod];
+  const manualCopy = MANUAL_METHOD_COPY[paymentMethod];
   const selectedMethod = methods.find((method) => method.type === paymentMethod);
   const destination = selectedMethod
     ? [
@@ -151,7 +102,7 @@ export default function CheckoutPage() {
   // Use the first enabled method if the default one is unavailable in settings.
   useEffect(() => {
     if (methods.length && !methods.some((method) => method.type === paymentMethod)) {
-      setValue('paymentMethod', methods[0].type, { shouldValidate: true });
+      setValue('paymentMethod', methods[0].type as CheckoutValues['paymentMethod']);
     }
   }, [methods, paymentMethod, setValue]);
 
@@ -160,17 +111,15 @@ export default function CheckoutPage() {
       orderService.create({
         packageId,
         paymentMethod: values.paymentMethod,
-        proofUrl: isManualPaymentMethod(values.paymentMethod) ? values.proofUrl : undefined,
-        paymentReference: isManualPaymentMethod(values.paymentMethod)
-          ? values.paymentReference.trim()
-          : undefined,
+        proofUrl: values.proofUrl,
+        paymentReference: values.paymentReference.trim(),
         notes: values.notes.trim() || undefined,
         // Read the 30-day referral cookie at purchase time; never trust a query string here.
         affiliateCode: getRefCookie(),
       }),
     onSuccess: (order) => {
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
-      notify.success('Your order has been placed.');
+      notify.success('Receipt submitted. Your order is waiting for approval.');
       navigate(`/checkout/success/${order.id}`);
     },
     onError: (error: Error) => notify.error(error.message || 'Could not place your order.'),
@@ -229,14 +178,14 @@ export default function CheckoutPage() {
         <PageHeader
           eyebrow="Secure checkout"
           title={`Checkout: ${pkg.name}`}
-          description="Choose a payment method to unlock all courses in this package."
+          description="Send the payment yourself, then upload the receipt. Courses unlock after approval."
         />
       </Reveal>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Reveal>
           <Card>
-          <CardHeader title="Payment method" description="Select how you would like to pay." />
+          <CardHeader title="Payment method" description="Select how you sent, or will send, the money." />
           <CardBody>
             {methods.length === 0 ? (
               <EmptyState
@@ -272,9 +221,7 @@ export default function CheckoutPage() {
                       />
                       <span className="min-w-0">
                         <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                          {method.type === 'gateway' ? (
-                            <CreditCard className="h-4 w-4 text-brand-500" aria-hidden="true" />
-                          ) : method.type === 'bank_transfer' ? (
+                          {method.type === 'bank_transfer' ? (
                             <Landmark className="h-4 w-4 text-brand-500" aria-hidden="true" />
                           ) : (
                             <Smartphone className="h-4 w-4 text-brand-500" aria-hidden="true" />
@@ -293,49 +240,14 @@ export default function CheckoutPage() {
 
                 <AnimatePresence mode="wait" initial={false}>
                   <SlideFade key={paymentMethod}>
-                    {paymentMethod === 'gateway' ? (
-                      <div className="space-y-4">
-                        <InfoNote tone="warning">
-                      <ShieldAlert className="mr-1 inline h-4 w-4" aria-hidden="true" />
-                      Demo checkout only — do not enter real card details. Card data is validated in your browser
-                      and is never stored or sent to the server.
-                    </InfoNote>
-                    <FormField label="Demo card number" htmlFor="card-number" required error={errors.cardNumber?.message}>
-                      <Input
-                        id="card-number"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        placeholder="4242 4242 4242 4242"
-                        aria-invalid={Boolean(errors.cardNumber)}
-                        {...register('cardNumber')}
-                      />
-                    </FormField>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField label="Expiry" htmlFor="card-expiry" required error={errors.expiry?.message} hint="MM/YY">
-                        <Input
-                          id="card-expiry"
-                          inputMode="numeric"
-                          autoComplete="off"
-                          placeholder="12/30"
-                          aria-invalid={Boolean(errors.expiry)}
-                          {...register('expiry')}
-                        />
-                      </FormField>
-                      <FormField label="Security code" htmlFor="card-cvc" required error={errors.cvc?.message}>
-                        <Input
-                          id="card-cvc"
-                          inputMode="numeric"
-                          autoComplete="off"
-                          placeholder="123"
-                          aria-invalid={Boolean(errors.cvc)}
-                          {...register('cvc')}
-                        />
-                      </FormField>
-                    </div>
-                  </div>
-                ) : (
                   <div className="space-y-4">
-                    {destination.length > 0 && (
+                    {!selectedMethod?.accountNumber && (
+                      <InfoNote tone="warning">
+                        Account details for this method are not listed here. Please get them from our team before
+                        paying.
+                      </InfoNote>
+                    )}
+                    {selectedMethod?.accountNumber && (
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           Send payment to
@@ -357,23 +269,23 @@ export default function CheckoutPage() {
                       </div>
                     )}
                     <InfoNote tone="info">
-                      {manualCopy?.instructions} Your order stays pending until an admin verifies the payment.
+                      {manualCopy.instructions} Your order stays pending until an admin verifies the payment.
                     </InfoNote>
                     <FormField
-                      label={manualCopy?.referenceLabel ?? 'Payment reference'}
+                      label={manualCopy.referenceLabel}
                       htmlFor="payment-reference"
                       required
                       error={errors.paymentReference?.message}
                     >
                       <Input
                         id="payment-reference"
-                        placeholder={manualCopy?.referencePlaceholder ?? 'e.g. TRX-48291'}
+                        placeholder={manualCopy.referencePlaceholder}
                         aria-invalid={Boolean(errors.paymentReference)}
                         {...register('paymentReference')}
                       />
                     </FormField>
                     <FormField
-                      label={manualCopy?.proofLabel ?? 'Payment proof'}
+                      label={manualCopy.proofLabel}
                       required
                       error={errors.proofUrl?.message}
                     >
@@ -382,6 +294,7 @@ export default function CheckoutPage() {
                         name="proofUrl"
                         render={({ field }) => (
                           <FileUpload
+                            label="Payment receipt"
                             value={field.value}
                             onChange={field.onChange}
                             error={errors.proofUrl?.message}
@@ -390,7 +303,6 @@ export default function CheckoutPage() {
                       />
                     </FormField>
                   </div>
-                    )}
                   </SlideFade>
                 </AnimatePresence>
 
@@ -404,7 +316,7 @@ export default function CheckoutPage() {
                 </FormField>
 
                 <Button type="submit" size="lg" fullWidth loading={createOrder.isPending}>
-                  Pay {formatCurrency(pkg.price, pkg.currency)}
+                  Submit receipt for {formatCurrency(pkg.price, pkg.currency)}
                 </Button>
               </form>
             )}

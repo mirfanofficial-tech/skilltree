@@ -8,8 +8,11 @@ from app.core.config import settings
 from app.models.commission import Commission, CommissionStatus
 from app.models.enrollment import Enrollment
 from app.models.user import UserRole
+from app.services import setting_service
 from app.tests.conftest import (
+    RECEIPT,
     auth_headers,
+    buy_and_approve,
     create_active_affiliate,
     create_course,
     create_package,
@@ -17,7 +20,7 @@ from app.tests.conftest import (
 )
 
 
-async def test_compat_gateway_purchase_creates_commission_and_enrollment(client, db_session) -> None:
+async def test_compat_approved_purchase_creates_commission_and_enrollment(client, db_session) -> None:
     affiliate_user = await create_user(
         db_session,
         "compat-affiliate@example.com",
@@ -53,19 +56,13 @@ async def test_compat_gateway_purchase_creates_commission_and_enrollment(client,
     assert catalog.status_code == 200, catalog.text
     assert catalog.json()["items"][0]["commissionPercent"] == 20.0
 
-    order_response = await client.post(
-        "/api/v1/compat/orders",
-        headers=headers,
-        json={
-            "packageId": str(package.id),
-            "paymentMethod": "gateway",
-            "affiliateCode": "COMPAT20",
-            "notes": "Paid with demo card",
-        },
+    order = await buy_and_approve(
+        client,
+        db_session,
+        headers,
+        {"packageId": str(package.id), "affiliateCode": "COMPAT20", "notes": "Sent from JazzCash"},
     )
-    assert order_response.status_code == 201, order_response.text
-    order = order_response.json()
-    assert order["status"] == "paid"
+    assert order["status"] in ("approved", "paid")
     assert order["affiliateCode"] == "COMPAT20"
     assert order["commissionAmount"] == 40.0
 
@@ -115,7 +112,7 @@ async def test_compat_bank_transfer_waits_for_admin_approval(client, db_session)
             "paymentMethod": "bank_transfer",
             "affiliateCode": "BANK20",
             "paymentReference": "BANK-REF-1",
-            "proofUrl": "proofs/receipt.png",
+            "proofUrl": RECEIPT,
         },
     )
     assert pending.status_code == 201, pending.text
@@ -155,7 +152,7 @@ async def test_compat_wallet_payments_wait_for_admin_approval(client, db_session
                 "paymentMethod": method,
                 "affiliateCode": "WALLET20",
                 "paymentReference": f"{method.upper()}-REF-1",
-                "proofUrl": "proofs/wallet.png",
+                "proofUrl": RECEIPT,
             },
         )
         assert pending.status_code == 201, pending.text
@@ -195,7 +192,7 @@ async def test_compat_rejects_invalid_or_duplicate_payment_details(client, db_se
         "packageId": str(package.id),
         "paymentMethod": "jazzcash",
         "paymentReference": "SHARED-TID-1",
-        "proofUrl": "proofs/one.png",
+        "proofUrl": RECEIPT,
     }
     first = await client.post("/api/v1/compat/orders", headers=auth_headers(buyer), json=payload)
     assert first.status_code == 201, first.text
@@ -247,16 +244,9 @@ async def test_compat_admin_can_approve_due_commissions(client, db_session) -> N
     )
     await db_session.commit()
 
-    order = await client.post(
-        "/api/v1/compat/orders",
-        headers=auth_headers(buyer),
-        json={
-            "packageId": str(package.id),
-            "paymentMethod": "gateway",
-            "affiliateCode": "APPROVE20",
-        },
+    await buy_and_approve(
+        client, db_session, auth_headers(buyer), {"packageId": str(package.id), "affiliateCode": "APPROVE20"}
     )
-    assert order.status_code == 201, order.text
 
     commission = await db_session.scalar(select(Commission))
     assert commission is not None
@@ -278,3 +268,63 @@ async def test_compat_admin_can_approve_due_commissions(client, db_session) -> N
 
     await db_session.refresh(commission)
     assert commission.status == CommissionStatus.APPROVED
+
+
+async def test_compat_orders_need_an_offered_method_and_a_receipt(client, db_session) -> None:
+    buyer = await create_user(db_session, "receipt-buyer@example.com", UserRole.STUDENT)
+    package = await create_package(db_session, [await create_course(db_session)])
+    await setting_service.set_value(db_session, "enabled_payment_methods", ["gateway", "jazzcash"])
+    await db_session.commit()
+    headers = auth_headers(buyer)
+    url = "/api/v1/compat/orders"
+    base = {"packageId": str(package.id), "proofUrl": RECEIPT}
+
+    # Online payment is gone even if an old setting still lists it.
+    for body in ({"paymentMethod": "gateway"}, {}, {"paymentMethod": "easypaisa"}):
+        refused = await client.post(url, json={**base, **body}, headers=headers)
+        assert refused.status_code == 422, refused.text
+    for proof in ("", "https://example.com/receipt.png", "data:text/html;base64,PGI+"):
+        refused = await client.post(url, json={**base, "paymentMethod": "jazzcash", "proofUrl": proof}, headers=headers)
+        assert refused.status_code == 422, refused.text
+    assert (await client.get(url, headers=headers)).json()["total"] == 0
+
+    allowed = await client.post(url, json={**base, "paymentMethod": "jazzcash"}, headers=headers)
+    assert allowed.status_code == 201 and allowed.json()["status"] == "pending"
+
+    await setting_service.set_value(db_session, "enabled_payment_methods", [])
+    await db_session.commit()
+    nothing = await client.post(url, json={**base, "paymentMethod": "jazzcash"}, headers=headers)
+    assert nothing.status_code == 422
+
+
+async def test_compat_admin_sets_payment_accounts(client, db_session, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "JAZZCASH_NUMBER", "0300 0000000")
+    admin = await create_user(db_session, "accounts-admin@example.com", UserRole.ADMIN)
+    student = await create_user(db_session, "accounts-student@example.com", UserRole.STUDENT)
+    await db_session.commit()
+    url = "/api/v1/compat/admin/settings"
+
+    async def public() -> dict:
+        response = await client.get("/api/v1/compat/settings/public")
+        return {method["type"]: method for method in response.json()["paymentMethods"]}
+
+    def body(**jazz):
+        return {"paymentMethods": [{"type": "jazzcash", "enabled": True, **jazz}]}
+
+    refused = await client.put(url, json=body(accountNumber="1"), headers=auth_headers(student))
+    assert refused.status_code == 403
+    saved = await client.put(
+        url, json=body(accountName=" Owner ", accountNumber="0311 1111111"), headers=auth_headers(admin)
+    )
+    assert saved.status_code == 200, saved.text
+    assert (await public())["jazzcash"]["accountNumber"] == "0311 1111111"
+    assert (await public())["jazzcash"]["accountName"] == "Owner"
+
+    # Saving without account fields keeps them; blanking them removes the old default too.
+    assert (await client.put(url, json=body(), headers=auth_headers(admin))).status_code == 200
+    assert (await public())["jazzcash"]["accountNumber"] == "0311 1111111"
+    await client.put(url, json=body(accountName="", accountNumber=""), headers=auth_headers(admin))
+    assert "accountNumber" not in (await public())["jazzcash"]
+    too_long = await client.put(url, json=body(accountNumber="9" * 61), headers=auth_headers(admin))
+    assert too_long.status_code == 422
+

@@ -353,7 +353,6 @@ export const seedSettings: Settings = {
   currency: 'USD',
   supportEmail: 'support@skilltree.com',
   paymentMethods: [
-    { id: 'pm_card', name: 'Card / instant gateway', type: 'gateway', enabled: true, description: 'Immediate confirmation and instant course access.' },
     { id: 'pm_jazzcash', name: 'JazzCash', type: 'jazzcash', enabled: true, description: 'Send to our JazzCash wallet, then submit the transaction ID and screenshot.' },
     { id: 'pm_easypaisa', name: 'EasyPaisa', type: 'easypaisa', enabled: true, description: 'Send to our EasyPaisa wallet, then submit the transaction ID and screenshot.' },
     { id: 'pm_bank', name: 'Bank account', type: 'bank_transfer', enabled: true, description: 'Transfer to our bank account, then upload the deposit slip or screenshot.' },

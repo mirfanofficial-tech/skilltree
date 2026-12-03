@@ -50,6 +50,9 @@ const settingsSchema = z.object({
       ]),
       enabled: z.boolean(),
       description: z.string().optional(),
+      accountName: z.string().trim().max(80, 'Use at most 80 characters.').optional(),
+      accountNumber: z.string().trim().max(60, 'Use at most 60 characters.').optional(),
+      bankName: z.string().trim().max(80, 'Use at most 80 characters.').optional(),
     }),
   ),
 });
@@ -226,7 +229,7 @@ export default function AdminSettingsPage() {
         <Card>
           <CardHeader
             title="Payment methods"
-            description="Enable or disable the checkout options offered to customers."
+            description="Choose the checkout options and the accounts buyers send money to."
           />
           <CardBody className="space-y-3">
             {fields.length === 0 ? (
@@ -235,13 +238,14 @@ export default function AdminSettingsPage() {
               fields.map((field, index) => (
                 <div
                   key={field.id}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-start sm:justify-between dark:border-slate-800"
+                  className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
                 >
                   {/* Hidden fields preserve the method metadata while the checkbox controls enabled state. */}
                   <input type="hidden" {...register(`paymentMethods.${index}.id`)} />
                   <input type="hidden" {...register(`paymentMethods.${index}.name`)} />
                   <input type="hidden" {...register(`paymentMethods.${index}.type`)} />
                   <input type="hidden" {...register(`paymentMethods.${index}.description`)} />
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <Checkbox
                       label={field.name}
@@ -254,10 +258,32 @@ export default function AdminSettingsPage() {
                   <span className="ml-6 shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 sm:ml-0 dark:bg-slate-800 dark:text-slate-300">
                     {paymentMethodShortLabel(field.type)}
                   </span>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {(
+                      [
+                        ...(field.type === 'bank_transfer' ? [['bankName', 'Bank name'] as const] : []),
+                        ['accountName', 'Account title'] as const,
+                        ['accountNumber', field.type === 'bank_transfer' ? 'Account number or IBAN' : 'Mobile account number'] as const,
+                      ]
+                    ).map(([name, label]) => (
+                      <FormField
+                        key={name}
+                        label={label}
+                        htmlFor={`${field.type}-${name}`}
+                        error={errors.paymentMethods?.[index]?.[name]?.message}
+                      >
+                        <Input id={`${field.type}-${name}`} {...register(`paymentMethods.${index}.${name}`)} />
+                      </FormField>
+                    ))}
+                  </div>
                 </div>
               ))
             )}
-            <InfoNote>Turning off every method prevents new checkout submissions.</InfoNote>
+            <InfoNote>
+              Buyers see these accounts at checkout once an account number is filled in. Turning off every method
+              prevents new checkout submissions.
+            </InfoNote>
           </CardBody>
           <CardFooter className="flex justify-end">
             <Button type="submit" loading={saveMutation.isPending}>
