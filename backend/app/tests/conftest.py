@@ -73,6 +73,7 @@ async def create_user(
         email=email,
         password_hash=hash_password(password),
         role=role,
+        is_super_admin=role == UserRole.ADMIN,
         is_active=is_active,
         email_verified=email_verified,
     )

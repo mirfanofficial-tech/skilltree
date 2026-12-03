@@ -36,6 +36,7 @@ async def seed() -> None:
                 email=ADMIN_EMAIL,
                 password_hash=hash_password(ADMIN_PASSWORD),
                 role=UserRole.ADMIN,
+                is_super_admin=True,
                 is_active=True,
                 email_verified=True,
             )

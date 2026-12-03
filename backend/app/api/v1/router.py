@@ -7,6 +7,7 @@ from app.api.v1 import (
     compat,
     compat_content,
     compat_kyc,
+    compat_roles,
     files,
     orders,
     payments,
@@ -26,3 +27,4 @@ router.include_router(admin.router)
 router.include_router(compat.router)
 router.include_router(compat_content.router)
 router.include_router(compat_kyc.router)
+router.include_router(compat_roles.router)

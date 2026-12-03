@@ -23,6 +23,39 @@ export interface User {
   avatarUrl?: string;
   createdAt: string;
   affiliateCode?: string;
+  /** Set for administrators. */
+  isSuperAdmin?: boolean;
+  permissions?: string[];
+}
+
+export interface AdminRoleInput {
+  name: string;
+  description: string;
+  permissions: string[];
+}
+
+export interface AdminRole extends AdminRoleInput {
+  id: string;
+  members: number;
+}
+
+export interface StaffAccess {
+  roleId: string | null;
+  isSuperAdmin: boolean;
+}
+
+export interface StaffInput extends StaffAccess {
+  email: string;
+  name: string;
+  password: string;
+}
+
+export interface StaffMember extends StaffAccess {
+  id: string;
+  name: string;
+  email: string;
+  status: UserStatus;
+  roleName: string | null;
 }
 
 export interface Tokens {

@@ -14,6 +14,8 @@ import type {
   Course,
   Enrollment,
   Invoice,
+  AdminRole,
+  AdminRoleInput,
   KycDetail,
   KycForm,
   Order,
@@ -52,6 +54,8 @@ function loadDb(): MockDatabase {
         parsed.faqs ??= defaults.faqs;
         parsed.community ??= defaults.community;
         parsed.kyc ??= defaults.kyc;
+        parsed.adminRoles ??= defaults.adminRoles;
+        parsed.staffRoles ??= defaults.staffRoles;
         parsed.settings.paymentMethods = parsed.settings.paymentMethods.filter((item) => item.type !== 'gateway');
         return parsed;
       }
@@ -87,9 +91,24 @@ function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
+const isSuper = (user: User) => user.roles.includes('admin') && user.isSuperAdmin !== false;
+
 function publicUser(user: User): User {
-  const { ...safe } = user;
-  return safe;
+  return { ...user, isSuperAdmin: isSuper(user), permissions: user.permissions ?? [] };
+}
+
+/** Copies each administrator's role permissions onto their account. */
+function syncStaff(db: MockDatabase) {
+  for (const user of db.users) {
+    const assigned = db.staffRoles[user.id];
+    if (!user.roles.includes('admin') || !assigned) {
+      delete user.isSuperAdmin;
+      delete user.permissions;
+      continue;
+    }
+    user.isSuperAdmin = assigned === 'super';
+    user.permissions = db.adminRoles.find((role) => role.id === assigned)?.permissions ?? [];
+  }
 }
 
 function currentUser(db: MockDatabase): User {
@@ -639,6 +658,74 @@ export async function mockRequest<T>(
     enrollment.progressPercent = Math.round((enrollment.completedLessons.length / course.lessons.length) * 100);
     saveDb(db);
     return clone(enrollment) as T;
+  }
+
+  // ---------- Admin roles ----------
+  const rolesMatch = path.match(/^\/admin\/(roles|staff)(?:\/([^/]+))?$/);
+  if (rolesMatch) {
+    const actor = currentUser(db);
+    if (!isSuper(actor)) fail('Super administrator access required.', 403);
+    const [, kind, id] = rolesMatch;
+    const roleOut = (role: AdminRole) => ({
+      ...role,
+      members: db.users.filter((item) => item.roles.includes('admin') && db.staffRoles[item.id] === role.id).length,
+    });
+    const staffOut = (item: User) => {
+      const role = db.adminRoles.find((row) => row.id === db.staffRoles[item.id]);
+      return {
+        id: item.id,
+        name: item.name,
+        email: item.email,
+        status: item.status,
+        isSuperAdmin: isSuper(item),
+        roleId: role?.id ?? null,
+        roleName: role?.name ?? null,
+      };
+    };
+    if (kind === 'roles') {
+      if (method === 'GET') return db.adminRoles.map(roleOut) as T;
+      const index = db.adminRoles.findIndex((row) => row.id === id);
+      if (id && index < 0) fail('Role not found.', 404);
+      if (method === 'DELETE') {
+        if (roleOut(db.adminRoles[index]).members) fail('Move its administrators to another role first.', 409);
+        db.adminRoles.splice(index, 1);
+      } else {
+        const role = { ...(body as AdminRoleInput), id: id ?? `role_${Date.now()}`, members: 0 };
+        if (id) db.adminRoles[index] = role;
+        else db.adminRoles.push(role);
+      }
+      addLog(db, `role.${method.toLowerCase()}`, 'AdminRole', id, body?.name);
+      syncStaff(db);
+      saveDb(db);
+      return clone({ deleted: true, ...body }) as T;
+    }
+    if (method === 'GET') return db.users.filter((item) => item.roles.includes('admin')).map(staffOut) as T;
+    let target = db.users.find((item) => (id ? item.id === id : item.email === String(body?.email).toLowerCase()));
+    if (id && (!target || target.id === actor.id)) fail('You cannot change this account.', 409);
+    if (!target) {
+      if (!body?.name || String(body?.password).length < 8) fail('A new account needs a name and password.', 422);
+      target = {
+        id: `u_${Date.now()}`,
+        name: body.name,
+        email: String(body.email).toLowerCase(),
+        roles: ['student'],
+        status: 'active',
+        emailVerified: true,
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(target);
+      db.passwords[target.email] = body.password;
+    }
+    target.roles = target.roles.filter((role) => role !== 'admin');
+    delete db.staffRoles[target.id];
+    if (method !== 'DELETE') {
+      target.roles.push('admin');
+      db.staffRoles[target.id] = body?.isSuperAdmin ? 'super' : body?.roleId;
+    }
+    addLog(db, `staff.${method.toLowerCase()}`, 'User', target.id, target.email);
+    syncStaff(db);
+    saveDb(db);
+    return clone(staffOut(target)) as T;
   }
 
   // ---------- KYC ----------

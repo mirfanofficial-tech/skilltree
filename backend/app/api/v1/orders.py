@@ -5,9 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.errors import ForbiddenError, NotFoundError
+from app.core.permissions import has_permission
 from app.db.session import get_db
 from app.models.order import Order
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.schemas.orders import OrderCreateIn, OrderOut
 from app.services import order_service
 
@@ -32,6 +33,6 @@ async def get_order(
     order = await db.get(Order, order_id)
     if order is None:
         raise NotFoundError("Order not found.")
-    if order.user_id != current_user.id and current_user.role != UserRole.ADMIN:
+    if order.user_id != current_user.id and not await has_permission(db, current_user, "orders.view"):
         raise ForbiddenError("You cannot view this order.")
     return order

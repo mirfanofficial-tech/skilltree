@@ -8,6 +8,7 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { SiteLayout } from '@/components/layout/SiteLayout';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { GuestRoute, ProtectedRoute } from '@/routes/ProtectedRoute';
+import { AdminGate } from '@/routes/AdminGate';
 import { PageLoading } from '@/components/ui/States';
 import { scrollToHash, scrollToTop } from '@/components/animation/SmoothScroll';
 import { captureRefFromUrl } from '@/utils/referral';
@@ -60,6 +61,7 @@ const ReferralsPage = lazy(() => import('@/pages/affiliate/ReferralsPage'));
 const PayoutsPage = lazy(() => import('@/pages/affiliate/PayoutsPage'));
 
 const AdminKycPage = lazy(() => import('@/pages/admin/AdminKycPage'));
+const AdminRolesPage = lazy(() => import('@/pages/admin/AdminRolesPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
 const AdminPackagesPage = lazy(() => import('@/pages/admin/AdminPackagesPage'));
 const PackageFormPage = lazy(() => import('@/pages/admin/PackageFormPage'));
@@ -241,7 +243,9 @@ function AppRoutes() {
           element={
             <ProtectedRoute roles={['admin']}>
               <DashboardLayout>
-                <Outlet />
+                <AdminGate>
+                  <Outlet />
+                </AdminGate>
               </DashboardLayout>
             </ProtectedRoute>
           }
@@ -263,6 +267,7 @@ function AppRoutes() {
           <Route path="team" element={<AdminContentPage key="team" kind="team" />} />
           <Route path="faqs" element={<AdminContentPage key="faqs" kind="faqs" />} />
           <Route path="community" element={<AdminContentPage key="community" kind="community" />} />
+          <Route path="roles" element={<AdminRolesPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="audit-log" element={<AdminAuditLogPage />} />
         </Route>

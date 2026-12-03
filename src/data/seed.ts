@@ -14,7 +14,7 @@ import type {
   Referral,
   Settings,
   User,
-  CommunityLink, Faq, KycDetail,
+  AdminRole, CommunityLink, Faq, KycDetail,
   Review,
   TeamMember,
 } from '@/types';
@@ -543,6 +543,9 @@ export function seedDatabase() {
     faqs: structuredClone(seedFaqs) as Faq[],
     community: structuredClone(seedCommunity) as CommunityLink[],
     kyc: [] as KycDetail[],
+    adminRoles: [] as AdminRole[],
+    /** Administrator id to role id; administrators without an entry are super admins. */
+    staffRoles: {} as Record<string, string>,
   };
 }
 

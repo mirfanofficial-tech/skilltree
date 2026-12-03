@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ForbiddenError, UnauthorizedError
+from app.core.permissions import permissions_of, required_for
 from app.core.security import decode_token
 from app.db.session import get_db
 from app.models.affiliate import Affiliate, AffiliateStatus
@@ -27,9 +28,25 @@ async def get_current_user(
     return user
 
 
-async def require_admin(current_user: User = Depends(get_current_user)) -> User:
+async def require_admin(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """An administrator whose role covers this admin route."""
     if current_user.role != UserRole.ADMIN:
         raise ForbiddenError("Administrator access required.")
+    if current_user.is_super_admin:
+        return current_user
+    allowed = required_for(request.method, request.url.path)
+    if not allowed.intersection(await permissions_of(db, current_user)):
+        raise ForbiddenError("Your admin role does not allow this action.")
+    return current_user
+
+
+async def require_super_admin(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role != UserRole.ADMIN or not current_user.is_super_admin:
+        raise ForbiddenError("Super administrator access required.")
     return current_user
 
 

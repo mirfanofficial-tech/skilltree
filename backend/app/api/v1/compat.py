@@ -39,6 +39,7 @@ from app.core.payments import (
     PAYMENT_METHODS,
     is_manual_payment_method,
 )
+from app.core.permissions import has_permission, permissions_of
 from app.core.storage import storage
 from app.db.session import get_db
 from app.models.affiliate import Affiliate, AffiliateStatus
@@ -276,6 +277,8 @@ async def frontend_user(db: AsyncSession, user: User) -> dict[str, Any]:
         "name": user.full_name,
         "email": user.email,
         "roles": roles,
+        "isSuperAdmin": user.role == UserRole.ADMIN and user.is_super_admin,
+        "permissions": await permissions_of(db, user),
         "status": "active" if user.is_active else "suspended",
         "emailVerified": bool(user.email_verified),
         "avatarUrl": user.avatar_url,
@@ -1029,7 +1032,9 @@ async def get_order(
     stmt = order_query()
     stmt = stmt.where(Order.id == uid) if uid else stmt.where(Order.id == as_uuid("00000000-0000-0000-0000-000000000000"))
     order = await db.scalar(stmt)
-    if order is None or (order.user_id != current_user.id and current_user.role != UserRole.ADMIN):
+    if order is None or (
+        order.user_id != current_user.id and not await has_permission(db, current_user, "orders.view")
+    ):
         raise NotFoundError("Order not found.")
     return order_out(order, request)
 
@@ -1043,7 +1048,9 @@ async def order_invoice(
 ):
     uid = as_uuid(order_id)
     order = await db.scalar(order_query().where(Order.id == uid)) if uid else None
-    if order is None or (order.user_id != current_user.id and current_user.role != UserRole.ADMIN):
+    if order is None or (
+        order.user_id != current_user.id and not await has_permission(db, current_user, "orders.view")
+    ):
         raise NotFoundError("Invoice not found.")
     config = await frontend_settings(db)
     return {

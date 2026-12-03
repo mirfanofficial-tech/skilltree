@@ -29,6 +29,7 @@ import {
   Receipt,
   ScrollText,
   Settings,
+  ShieldCheck,
   Star,
   Sun,
   Tag,
@@ -48,6 +49,7 @@ import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useTheme } from '@/hooks/useTheme';
+import { adminAccess } from '@/utils/permissions';
 import { initials, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
 
@@ -106,6 +108,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
     item('/admin/team', 'Team', UsersRound),
     item('/admin/faqs', 'FAQs', HelpCircle),
     item('/admin/community', 'Community links', Share2),
+    item('/admin/roles', 'Roles & admins', ShieldCheck),
     item('/admin/settings', 'Settings', Settings),
     item('/admin/audit-log', 'Audit log', History),
   ],
@@ -174,7 +177,9 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label={PANEL_LABELS[panel]}>
         <div className="space-y-1">
-          {NAVIGATION[panel].map((entry) => (
+          {NAVIGATION[panel]
+            .filter((entry) => panel !== 'admin' || adminAccess(user, entry.to) !== 'none')
+            .map((entry) => (
             <NavLink
               key={entry.to}
               to={entry.to}

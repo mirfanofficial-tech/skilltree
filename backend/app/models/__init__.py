@@ -1,5 +1,6 @@
 """SQLAlchemy models. Importing this package registers every table in Base.metadata."""
 
+from app.models.admin_role import AdminRole
 from app.models.affiliate import Affiliate, AffiliateStatus, affiliate_status_enum
 from app.models.audit import AuditLog
 from app.models.commission import Commission, CommissionStatus, commission_status_enum
@@ -45,6 +46,7 @@ __all__ = [
     "User",
     "UserRole",
     "CommunityLink",
+    "AdminRole",
     "Faq",
     "KycSubmission",
     "Review",
