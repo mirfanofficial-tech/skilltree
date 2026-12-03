@@ -1,0 +1,54 @@
+# Running SkillTree beside other apps on one server
+
+The server gets only this folder (`docker-compose.yml`, `nginx.conf`, `.env`)
+in `~/skilltree`, plus two images built on another machine. Nothing is shared
+with other Docker projects on the host, and ports 80 and 443 are not used.
+
+## Build and send the images (from the repository root)
+
+In Git Bash on Windows, prefix the frontend build with `MSYS_NO_PATHCONV=1`,
+otherwise `/api/v1/compat` is rewritten into a Windows path and the app cannot
+reach the API.
+
+```bash
+docker build -t skilltree-server-api backend
+docker build -t skilltree-server-web -f Dockerfile.frontend --build-arg VITE_API_URL=/api/v1/compat --build-arg VITE_SHOW_DEMO_LOGIN=false .
+docker save skilltree-server-api skilltree-server-web | gzip | ssh -i <key> ubuntu@<server> 'gunzip | docker load'
+```
+
+## First start (on the server, in `~/skilltree`)
+
+Create `.env` (mode 600) with long random values:
+
+| Variable | Notes |
+| --- | --- |
+| `POSTGRES_PASSWORD` | hex or alphanumeric, it is placed in a URL |
+| `SECRET_KEY`, `WEBHOOK_SECRET` | long random strings |
+| `ENCRYPTION_KEY` | Fernet key; losing or changing it makes KYC data unreadable |
+| `SEED_PASSWORD` | password given to the seeded accounts |
+| `FRONTEND_ORIGIN` | the address people open, e.g. `http://<server>:8090` |
+| `DEBUG` | `false` |
+| `PORT` | public port, default 8090 |
+
+```bash
+SEED_ON_START=true docker compose up -d   # creates the starting data once
+docker compose up -d                      # restarts the API with seeding off
+```
+
+## Updates
+
+Send new images as above, then run `docker compose up -d`. Database migrations
+run when the API starts.
+
+## No background worker
+
+To keep the footprint small there is no worker or Redis here. Nothing is
+approved automatically: an administrator uses **Affiliates → Approve due
+commissions**, and the action is recorded in the audit log. Old referral clicks
+are not purged, and login attempt counts reset when the API restarts.
+
+## Before real members use it
+
+The "gateway" payment method marks an order paid without taking money, the site
+is plain HTTP until a domain with HTTPS is added, and there are no scheduled
+database backups.

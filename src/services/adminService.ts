@@ -50,6 +50,8 @@ export const adminService = {
   orderAction: (id: string, action: 'approve' | 'refund' | 'reject', notes?: string) =>
     api.post<Order>(`/admin/orders/${id}/${action}`, { notes }),
 
+  approveDueCommissions: () => api.post<{ approved: number }>('/admin/commissions/approve-due'),
+
   affiliates: (params?: AdminParams) => api.get<Paginated<AffiliateProfile>>('/admin/affiliates', params),
   setAffiliateStatus: (id: string, status: AffiliateProfile['status']) =>
     api.patch<AffiliateProfile>(`/admin/affiliates/${id}/status`, { status }),

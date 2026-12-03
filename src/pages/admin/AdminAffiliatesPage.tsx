@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
+import { BadgeCheck } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { SectionReveal } from '@/components/animation/SectionReveal';
 import { StatusBadge, Badge } from '@/components/ui/Badge';
@@ -55,6 +56,7 @@ export default function AdminAffiliatesPage() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [selected, setSelected] = useState<AffiliateProfile | null>(null);
   const [confirm, setConfirm] = useState<StatusChange | null>(null);
+  const [approvingDue, setApprovingDue] = useState(false);
   const debouncedSearch = useDebounce(search);
   const selectedId = selected?.id ?? '';
 
@@ -195,12 +197,31 @@ export default function AdminAffiliatesPage() {
     },
   ];
 
+  const approveDue = useMutation({
+    mutationFn: adminService.approveDueCommissions,
+    onSuccess: async ({ approved }) => {
+      setApprovingDue(false);
+      notify.success(
+        approved
+          ? `${approved} commission${approved === 1 ? '' : 's'} approved.`
+          : 'No commissions are due for approval yet.',
+      );
+      await queryClient.invalidateQueries();
+    },
+    onError: (error) => notify.error(errorMessage(error)),
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Administration"
         title="Affiliates"
         description="Approve partners, monitor referrals and review commission activity."
+        actions={
+          <Button size="sm" onClick={() => setApprovingDue(true)}>
+            <BadgeCheck className="h-4 w-4" /> Approve due commissions
+          </Button>
+        }
       />
 
       <Card>
@@ -348,6 +369,17 @@ export default function AdminAffiliatesPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={approvingDue}
+        title="Approve due commissions"
+        message="Approve every pending commission whose refund period has ended? Affiliates can then withdraw them. This is recorded in the audit log."
+        confirmLabel="Approve"
+        tone="primary"
+        loading={approveDue.isPending}
+        onConfirm={() => approveDue.mutate()}
+        onCancel={() => setApprovingDue(false)}
+      />
 
       <ConfirmDialog
         open={Boolean(confirm)}

@@ -106,11 +106,14 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6">
-            <InfoNote>
-              <strong>Demo account:</strong> student@skilltree.com / password123
-            </InfoNote>
-          </div>
+          {/* Server builds turn this off: their accounts do not use the default password. */}
+          {import.meta.env.VITE_SHOW_DEMO_LOGIN !== 'false' && (
+            <div className="mt-6">
+              <InfoNote>
+                <strong>Demo account:</strong> student@skilltree.com / password123
+              </InfoNote>
+            </div>
+          )}
 
           <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
             New to SkillTree?{' '}

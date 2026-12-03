@@ -8,7 +8,8 @@ COPY index.html vite.config.ts tsconfig.json tsconfig.node.json tailwind.config.
 COPY public ./public
 COPY src ./src
 ARG VITE_API_URL=http://localhost:8000/api/v1/compat
-ENV VITE_API_URL=$VITE_API_URL VITE_USE_MOCKS=false
+ARG VITE_SHOW_DEMO_LOGIN=true
+ENV VITE_API_URL=$VITE_API_URL VITE_USE_MOCKS=false VITE_SHOW_DEMO_LOGIN=$VITE_SHOW_DEMO_LOGIN
 RUN npm run build
 
 FROM nginx:1.27-alpine

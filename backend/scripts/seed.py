@@ -1,6 +1,7 @@
 """Seed an admin, sample courses, a package and business settings."""
 
 import asyncio
+import os
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -19,7 +20,8 @@ from app.models.user import User, UserRole
 from app.services import rank_service, setting_service
 
 ADMIN_EMAIL = "admin@skilltree.com"
-ADMIN_PASSWORD = "password123"
+# Servers set SEED_PASSWORD so seeded accounts never get the well-known default.
+ADMIN_PASSWORD = os.getenv("SEED_PASSWORD") or "password123"
 
 
 async def seed() -> None:
@@ -181,7 +183,7 @@ async def seed() -> None:
         await rank_service.recalculate_all(db)
 
         await db.commit()
-        print(f"Seed complete. Admin: {ADMIN_EMAIL} / {ADMIN_PASSWORD}")
+        print(f"Seed complete. Admin: {ADMIN_EMAIL}")
 
 
 if __name__ == "__main__":

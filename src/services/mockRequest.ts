@@ -1026,6 +1026,19 @@ export async function mockRequest<T>(
     return clone(order) as T;
   }
 
+  if (path === '/admin/commissions/approve-due' && method === 'POST') {
+    const dueBefore = Date.now() - db.settings.refundWindowDays * 86_400_000;
+    const due = db.referrals.filter((item) => item.status === 'pending' && new Date(item.date).getTime() <= dueBefore);
+    for (const referral of due) {
+      referral.status = 'approved';
+      adjustEarnings(db, referral.affiliateId, 'pending', -referral.commission);
+      adjustEarnings(db, referral.affiliateId, 'approved', referral.commission);
+    }
+    addLog(db, 'commission.approve_due', 'Commission', 'all', `${due.length} approved`);
+    saveDb(db);
+    return { approved: due.length } as T;
+  }
+
   if (path === '/admin/affiliates' && method === 'GET') {
     const items = db.affiliates
       .filter((item) => !params.status || item.status === params.status)

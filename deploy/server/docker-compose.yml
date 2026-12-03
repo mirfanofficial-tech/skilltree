@@ -1,0 +1,76 @@
+# SkillTree on a server that also hosts other applications.
+#
+# Everything is namespaced under the "skilltree" project (its own containers,
+# network and volumes), and only the web container publishes a port. Images are
+# built elsewhere and loaded onto the server; see README.md in this folder.
+name: skilltree
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *defaults
+    image: postgres:16-alpine
+    mem_limit: 512m
+    cpus: 1
+    environment:
+      POSTGRES_USER: skilltree
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: skilltree
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skilltree -d skilltree"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    <<: *defaults
+    image: skilltree-server-api
+    env_file: .env
+    volumes:
+      - uploads_data:/app/uploads
+    mem_limit: 768m
+    cpus: 1
+    environment:
+      DATABASE_URL: postgresql+asyncpg://skilltree:${POSTGRES_PASSWORD}@postgres:5432/skilltree
+      # Login attempts are counted in the API itself; run a single API process.
+      RATE_LIMIT_BACKEND: local
+      # The API is reachable only through the web container, which sets the
+      # visitor's address; without this every visitor shares one login limit.
+      FORWARDED_ALLOW_IPS: "*"
+      # Set to "true" for the very first start only: seeding resets settings.
+      SEED_ON_START: ${SEED_ON_START:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  web:
+    <<: *defaults
+    image: skilltree-server-web
+    mem_limit: 128m
+    cpus: 0.5
+    ports:
+      - "${PORT:-8090}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  uploads_data:
