@@ -1,39 +1,19 @@
+import { useQuery } from '@tanstack/react-query';
 import { Reveal } from '@/components/animation/Reveal';
 import { SectionReveal } from '@/components/animation/SectionReveal';
 import { Stagger, StaggerItem } from '@/components/animation/Stagger';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { contentService } from '@/services/contentService';
 import { gradientFor, initials } from '@/utils/format';
-
-const team = [
-  {
-    name: 'Ayesha Khan',
-    role: 'Digital Marketing Lead',
-    bio: 'Turns campaigns into repeatable playbooks learners can run for their own projects.',
-    tags: ['SEO', 'Paid social'],
-  },
-  {
-    name: 'Bilal Ahmed',
-    role: 'Freelancing & Growth Mentor',
-    bio: 'Helps learners package their first service and find their first paying client.',
-    tags: ['Upwork', 'Positioning'],
-  },
-  {
-    name: 'Sana Malik',
-    role: 'Video Editing Coach',
-    bio: 'Teaches story-first editing for short-form video that holds attention.',
-    tags: ['Premiere Pro', 'Short-form'],
-  },
-  {
-    name: 'Usman Raza',
-    role: 'Web & Product Trainer',
-    bio: 'Builds practical web projects with learners instead of teaching theory in isolation.',
-    tags: ['React', 'Product'],
-  },
-] as const;
 
 /** Trainer profiles; placed after the popular courses section. */
 export function TeamSection({ index }: { index: number }) {
+  const { data: team = [] } = useQuery({ queryKey: ['content', 'team'], queryFn: () => contentService.list('team') });
+
+  // Managed from Admin → Team; the section is left out when there is nothing to show.
+  if (team.length === 0) return null;
+
   return (
     <SectionReveal
       index={index}
@@ -56,7 +36,7 @@ export function TeamSection({ index }: { index: number }) {
 
         <Stagger className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {team.map((member) => (
-            <StaggerItem key={member.name} className="h-full">
+            <StaggerItem key={member.id} className="h-full">
               <Card interactive className="flex h-full flex-col items-center p-6 text-center">
                 <span
                   className={`flex h-20 w-20 items-center justify-center rounded-[1.5rem] bg-gradient-to-br font-display text-xl font-bold text-white shadow-inner ${gradientFor(member.name)}`}

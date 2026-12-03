@@ -289,3 +289,37 @@ export interface CourseInput {
   sortOrder: number;
   lessons: Array<Omit<Lesson, 'id' | 'courseId'>>;
 }
+
+/** Marketing content managed from the admin panel. */
+interface ContentItem {
+  id: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface Review extends ContentItem {
+  name: string;
+  detail: string;
+  quote: string;
+  rating: number;
+}
+
+export interface TeamMember extends ContentItem {
+  name: string;
+  role: string;
+  bio: string;
+  tags: string[];
+}
+
+export interface Faq extends ContentItem {
+  question: string;
+  answer: string;
+}
+
+export interface ContentMap {
+  reviews: Review;
+  team: TeamMember;
+  faqs: Faq;
+}
+
+export type ContentKind = keyof ContentMap;

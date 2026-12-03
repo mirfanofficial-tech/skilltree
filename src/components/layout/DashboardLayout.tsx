@@ -10,6 +10,7 @@ import {
   ClipboardList,
   FileText,
   Gauge,
+  HelpCircle,
   History,
   LayoutDashboard,
   LogOut,
@@ -19,8 +20,10 @@ import {
   Receipt,
   Settings,
   ShieldCheck,
+  Star,
   Sun,
   Users,
+  UsersRound,
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -61,6 +64,9 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         { to: '/admin/affiliates', label: 'Affiliates', icon: <BadgeDollarSign className="h-4 w-4" /> },
         { to: '/admin/ranks', label: 'Ranks', icon: <Award className="h-4 w-4" /> },
         { to: '/admin/payouts', label: 'Payouts', icon: <ClipboardList className="h-4 w-4" /> },
+        { to: '/admin/reviews', label: 'Reviews', icon: <Star className="h-4 w-4" /> },
+        { to: '/admin/team', label: 'Team', icon: <UsersRound className="h-4 w-4" /> },
+        { to: '/admin/faqs', label: 'FAQs', icon: <HelpCircle className="h-4 w-4" /> },
         { to: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
         { to: '/admin/audit-log', label: 'Audit log', icon: <History className="h-4 w-4" /> },
       ],

@@ -1,0 +1,47 @@
+from app.models.user import UserRole
+from app.tests.conftest import create_user
+
+BASE = "/api/v1/compat"
+
+
+async def _headers(client, db_session, email: str, role: UserRole) -> dict[str, str]:
+    await create_user(db_session, email, role)
+    await db_session.commit()
+    response = await client.post(f"{BASE}/auth/login", json={"email": email, "password": "password123"})
+    return {"Authorization": f"Bearer {response.json()['tokens']['accessToken']}"}
+
+
+async def test_admin_manages_content_and_public_sees_active_only(client, db_session):
+    admin = await _headers(client, db_session, "content-admin@example.com", UserRole.ADMIN)
+    payloads = {
+        "reviews": {"name": "Sam", "quote": "Great course", "rating": 4},
+        "team": {"name": "Alex", "role": "Trainer", "tags": ["SEO"]},
+        "faqs": {"question": "Why?", "answer": "Because."},
+    }
+    for path, payload in payloads.items():
+        created = await client.post(f"{BASE}/admin/{path}", json=payload, headers=admin)
+        assert created.status_code == 201, created.text
+        item_id = created.json()["id"]
+        assert len((await client.get(f"{BASE}/{path}")).json()) == 1
+
+        hidden = await client.put(
+            f"{BASE}/admin/{path}/{item_id}", json={**payload, "isActive": False}, headers=admin
+        )
+        assert hidden.status_code == 200, hidden.text
+        assert (await client.get(f"{BASE}/{path}")).json() == []
+        assert len((await client.get(f"{BASE}/admin/{path}", headers=admin)).json()) == 1
+
+        assert (await client.delete(f"{BASE}/admin/{path}/{item_id}", headers=admin)).status_code == 200
+        assert (await client.get(f"{BASE}/admin/{path}", headers=admin)).json() == []
+
+
+async def test_content_admin_routes_reject_students_and_bad_input(client, db_session):
+    student = await _headers(client, db_session, "content-student@example.com", UserRole.STUDENT)
+    admin = await _headers(client, db_session, "content-admin2@example.com", UserRole.ADMIN)
+    payload = {"question": "Why?", "answer": "Because."}
+    assert (await client.post(f"{BASE}/admin/faqs", json=payload)).status_code == 401
+    assert (await client.post(f"{BASE}/admin/faqs", json=payload, headers=student)).status_code == 403
+    blank = await client.post(f"{BASE}/admin/faqs", json={"question": "  ", "answer": "x"}, headers=admin)
+    assert blank.status_code == 422
+    missing = await client.delete(f"{BASE}/admin/faqs/not-an-id", headers=admin)
+    assert missing.status_code == 404

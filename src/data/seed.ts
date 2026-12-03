@@ -14,6 +14,9 @@ import type {
   Referral,
   Settings,
   User,
+  Faq,
+  Review,
+  TeamMember,
 } from '@/types';
 
 const now = Date.now();
@@ -366,6 +369,146 @@ export const seedAuditLogs: AuditLog[] = [
   { id: 'log_6', actor: 'Alex Morgan', action: 'order.refunded', entity: 'Order', entityId: 'o_1005', details: 'Refund requested by customer', timestamp: daysAgo(18) },
 ];
 
+/** Starting marketing content; admins can edit it from the admin panel. */
+export const seedReviews = [
+  {
+    "id": "rev_1",
+    "name": "Hira S.",
+    "detail": "Digital Marketing Basics",
+    "quote": "I finally finished a course instead of collecting bookmarks. The package structure kept me moving from one lesson to the next.",
+    "rating": 5,
+    "sortOrder": 1,
+    "isActive": true
+  },
+  {
+    "id": "rev_2",
+    "name": "Ali R.",
+    "detail": "Affiliate partner",
+    "quote": "The affiliate side is refreshingly simple: share a package, earn on real sales and skip the team-building pressure.",
+    "rating": 5,
+    "sortOrder": 2,
+    "isActive": true
+  },
+  {
+    "id": "rev_3",
+    "name": "Fatima N.",
+    "detail": "Freelancing Essentials",
+    "quote": "Paying with JazzCash took a minute, and the lessons unlocked after approval. Clear and straightforward from start to finish.",
+    "rating": 5,
+    "sortOrder": 3,
+    "isActive": true
+  },
+  {
+    "id": "rev_4",
+    "name": "Hamza T.",
+    "detail": "Video Editing Starter",
+    "quote": "Short lessons, practical tasks and no fluff. I used the editing checklist on my first client project the same week.",
+    "rating": 5,
+    "sortOrder": 4,
+    "isActive": true
+  },
+  {
+    "id": "rev_5",
+    "name": "Zainab M.",
+    "detail": "Basic Bundle",
+    "quote": "The free previews helped me choose the right bundle before spending anything. More platforms should work this way.",
+    "rating": 5,
+    "sortOrder": 5,
+    "isActive": true
+  },
+  {
+    "id": "rev_6",
+    "name": "Umar K.",
+    "detail": "Design & Growth",
+    "quote": "Support replied with actual answers instead of canned responses, and the refund policy was easy to understand.",
+    "rating": 5,
+    "sortOrder": 6,
+    "isActive": true
+  }
+];
+
+export const seedTeam = [
+  {
+    "id": "tm_1",
+    "name": "Ayesha Khan",
+    "role": "Digital Marketing Lead",
+    "bio": "Turns campaigns into repeatable playbooks learners can run for their own projects.",
+    "tags": [
+      "SEO",
+      "Paid social"
+    ],
+    "sortOrder": 1,
+    "isActive": true
+  },
+  {
+    "id": "tm_2",
+    "name": "Bilal Ahmed",
+    "role": "Freelancing & Growth Mentor",
+    "bio": "Helps learners package their first service and find their first paying client.",
+    "tags": [
+      "Upwork",
+      "Positioning"
+    ],
+    "sortOrder": 2,
+    "isActive": true
+  },
+  {
+    "id": "tm_3",
+    "name": "Sana Malik",
+    "role": "Video Editing Coach",
+    "bio": "Teaches story-first editing for short-form video that holds attention.",
+    "tags": [
+      "Premiere Pro",
+      "Short-form"
+    ],
+    "sortOrder": 3,
+    "isActive": true
+  },
+  {
+    "id": "tm_4",
+    "name": "Usman Raza",
+    "role": "Web & Product Trainer",
+    "bio": "Builds practical web projects with learners instead of teaching theory in isolation.",
+    "tags": [
+      "React",
+      "Product"
+    ],
+    "sortOrder": 4,
+    "isActive": true
+  }
+];
+
+export const seedFaqs = [
+  {
+    "id": "faq_1",
+    "question": "How do I get access to the courses?",
+    "answer": "Choose a package, complete checkout and the courses included in that package appear in your student dashboard. You can start the first free preview lesson on any course page before you buy.",
+    "sortOrder": 1,
+    "isActive": true
+  },
+  {
+    "id": "faq_2",
+    "question": "Can I preview a lesson before purchasing?",
+    "answer": "Yes. Lessons marked “Free preview” can be watched directly on the course page. The remaining lessons unlock after your purchase is approved.",
+    "sortOrder": 2,
+    "isActive": true
+  },
+  {
+    "id": "faq_3",
+    "question": "How does the affiliate commission work?",
+    "answer": "It is a single-level programme: you earn a commission only when someone buys a package through your referral link. You never earn anything for signing people up or recruiting other affiliates. Each package has its own commission rate, shown on its detail page.",
+    "sortOrder": 3,
+    "isActive": true
+  },
+  {
+    "id": "faq_4",
+    "question": "What if a course is not right for me?",
+    "answer": "We want learning to feel low-risk. Review our refund policy for the current refund window and how to submit a request; the policy page always reflects the admin-configurable setting.",
+    "sortOrder": 4,
+    "isActive": true
+  }
+];
+
 export function seedDatabase() {
   return {
     users: structuredClone(seedUsers),
@@ -379,6 +522,9 @@ export function seedDatabase() {
     enrollments: structuredClone(seedEnrollments),
     settings: structuredClone(seedSettings),
     auditLogs: structuredClone(seedAuditLogs),
+    reviews: structuredClone(seedReviews) as Review[],
+    team: structuredClone(seedTeam) as TeamMember[],
+    faqs: structuredClone(seedFaqs) as Faq[],
   };
 }
 

@@ -21,6 +21,10 @@ import type {
   PublicSettings,
   Tokens,
   User,
+  ContentKind,
+  Faq,
+  Review,
+  TeamMember,
 } from '@/types';
 import { ApiError } from './errors';
 import { tokenStorage } from '@/utils/tokens';
@@ -36,7 +40,14 @@ function loadDb(): MockDatabase {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as MockDatabase;
-      if (parsed?.users?.length && parsed?.packages?.length) return parsed;
+      if (parsed?.users?.length && parsed?.packages?.length) {
+        // Databases saved before site content existed get the starting copy.
+        const defaults = seedDatabase();
+        parsed.reviews ??= defaults.reviews;
+        parsed.team ??= defaults.team;
+        parsed.faqs ??= defaults.faqs;
+        return parsed;
+      }
     }
   } catch {
     // Fall through to a fresh seed when storage is unavailable or corrupt.
@@ -409,6 +420,33 @@ export async function mockRequest<T>(
       if (!viewer?.roles.includes('admin')) fail('Course not found.', 404);
     }
     return clone(course) as T;
+  }
+
+  const content = path.match(/^(\/admin)?\/(reviews|team|faqs)(?:\/([^/]+))?$/);
+  if (content) {
+    const [, adminPrefix, kind, id] = content;
+    const rows = db[kind as ContentKind] as Array<Review | TeamMember | Faq>;
+    if (adminPrefix && !currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    if (method === 'GET' && !id) {
+      const visible = adminPrefix ? rows : rows.filter((row) => row.isActive);
+      return clone([...visible].sort((a, b) => a.sortOrder - b.sortOrder)) as T;
+    }
+    if (adminPrefix && method === 'POST' && !id) {
+      const row = { ...body, id: `${kind}_${Date.now()}` } as Review;
+      rows.push(row);
+      addLog(db, `${kind}.created`, kind, row.id);
+      saveDb(db);
+      return clone(row) as T;
+    }
+    if (adminPrefix && id && (method === 'PUT' || method === 'DELETE')) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index < 0) fail('Item not found.', 404);
+      if (method === 'PUT') Object.assign(rows[index], body, { id });
+      const row = method === 'DELETE' ? rows.splice(index, 1)[0] : rows[index];
+      addLog(db, `${kind}.${method === 'PUT' ? 'updated' : 'deleted'}`, kind, row.id);
+      saveDb(db);
+      return clone(method === 'PUT' ? row : { deleted: true }) as T;
+    }
   }
 
   if (path === '/settings/public' && method === 'GET') {

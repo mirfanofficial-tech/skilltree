@@ -32,6 +32,7 @@ import { StartPopup } from '@/components/home/StartPopup';
 import { CardSkeleton, EmptyState, ErrorState } from '@/components/ui/States';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { catalogService } from '@/services/catalogService';
+import { contentService } from '@/services/contentService';
 import { errorMessage } from '@/services/errors';
 import { formatCurrency, formatDuration, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
@@ -58,30 +59,6 @@ function saveStartLead(data: { name: string; age: string; whatsapp: string; prof
     // Storage can be unavailable in private mode; the toast still confirms the submission.
   }
 }
-
-/** Questions are static copy; answers avoid quoting catalogue numbers that admins can change. */
-const faqs = [
-  {
-    question: 'How do I get access to the courses?',
-    answer:
-      'Choose a package, complete checkout and the courses included in that package appear in your student dashboard. You can start the first free preview lesson on any course page before you buy.',
-  },
-  {
-    question: 'Can I preview a lesson before purchasing?',
-    answer:
-      'Yes. Lessons marked “Free preview” can be watched directly on the course page. The remaining lessons unlock after your purchase is approved.',
-  },
-  {
-    question: 'How does the affiliate commission work?',
-    answer:
-      'It is a single-level programme: you earn a commission only when someone buys a package through your referral link. You never earn anything for signing people up or recruiting other affiliates. Each package has its own commission rate, shown on its detail page.',
-  },
-  {
-    question: 'What if a course is not right for me?',
-    answer:
-      'We want learning to feel low-risk. Review our refund policy for the current refund window and how to submit a request; the policy page always reflects the admin-configurable setting.',
-  },
-];
 
 export default function HomePage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -113,6 +90,10 @@ export default function HomePage() {
     queryKey: ['courses', 'published', 'home'],
     queryFn: () => catalogService.courses({ publishedOnly: true }),
   });
+
+  // Managed from Admin → FAQs.
+  const faqsQuery = useQuery({ queryKey: ['content', 'faqs'], queryFn: () => contentService.list('faqs') });
+  const faqs = faqsQuery.data ?? [];
 
   const featuredPackages = featuredQuery.data?.items ?? [];
   const popularCourses = (coursesQuery.data ?? []).slice(0, 6);
@@ -495,66 +476,68 @@ export default function HomePage() {
       <ReviewsSection index={8} />
 
       {/* ---------- FAQ ---------- */}
-      <SectionReveal index={9} id="faq" className="container-page scroll-mt-28 py-20" aria-labelledby="faq-heading">
-        <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-          <Reveal className="lg:sticky lg:top-28 lg:self-start">
-            <p className="eyebrow">FAQ</p>
-            <h2 id="faq-heading" className="section-title mt-4">
-              Good questions, clear answers
-            </h2>
-            <p className="section-lead mt-4 max-w-sm">
-              Still curious? Our team is happy to help.
-            </p>
-            <Link to="/contact" className={buttonClasses('outline', 'md', 'mt-6')}>
-              Contact us <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </Reveal>
-          <Reveal className="overflow-hidden rounded-3xl border border-ink-200/70 bg-white shadow-card dark:border-ink-800 dark:bg-ink-900">
-            {faqs.map((faq, index) => {
-              const isOpen = openFaq === index;
-              return (
-                <div key={faq.question} className="border-b border-ink-100 last:border-0 dark:border-ink-800">
-                  <h3>
-                    <button
-                      type="button"
-                      id={`faq-question-${index}`}
-                      aria-expanded={isOpen}
-                      aria-controls={`faq-answer-${index}`}
-                      onClick={() => setOpenFaq(isOpen ? null : index)}
-                      className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left font-display text-[15px] font-semibold tracking-tight text-ink-900 transition hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 dark:text-ink-50 dark:hover:bg-ink-800/60"
-                    >
-                      {faq.question}
-                      <motion.span
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300"
-                        animate={{ rotate: isOpen ? 180 : 0 }}
-                        transition={{ duration: reduced ? 0 : 0.25, ease: 'easeOut' }}
+      {faqs.length > 0 && (
+        <SectionReveal index={9} id="faq" className="container-page scroll-mt-28 py-20" aria-labelledby="faq-heading">
+          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+            <Reveal className="lg:sticky lg:top-28 lg:self-start">
+              <p className="eyebrow">FAQ</p>
+              <h2 id="faq-heading" className="section-title mt-4">
+                Good questions, clear answers
+              </h2>
+              <p className="section-lead mt-4 max-w-sm">
+                Still curious? Our team is happy to help.
+              </p>
+              <Link to="/contact" className={buttonClasses('outline', 'md', 'mt-6')}>
+                Contact us <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Reveal>
+            <Reveal className="overflow-hidden rounded-3xl border border-ink-200/70 bg-white shadow-card dark:border-ink-800 dark:bg-ink-900">
+              {faqs.map((faq, index) => {
+                const isOpen = openFaq === index;
+                return (
+                  <div key={faq.id} className="border-b border-ink-100 last:border-0 dark:border-ink-800">
+                    <h3>
+                      <button
+                        type="button"
+                        id={`faq-question-${index}`}
+                        aria-expanded={isOpen}
+                        aria-controls={`faq-answer-${index}`}
+                        onClick={() => setOpenFaq(isOpen ? null : index)}
+                        className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left font-display text-[15px] font-semibold tracking-tight text-ink-900 transition hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 dark:text-ink-50 dark:hover:bg-ink-800/60"
                       >
-                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                      </motion.span>
-                    </button>
-                  </h3>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        id={`faq-answer-${index}`}
-                        role="region"
-                        aria-labelledby={`faq-question-${index}`}
-                        className="overflow-hidden text-sm leading-relaxed text-ink-600 dark:text-ink-300"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={motionTransition({ duration: reduced ? 0.12 : 0.3 })}
-                      >
-                        <p className="px-6 pb-6 pr-12">{faq.answer}</p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </Reveal>
-        </div>
-      </SectionReveal>
+                        {faq.question}
+                        <motion.span
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300"
+                          animate={{ rotate: isOpen ? 180 : 0 }}
+                          transition={{ duration: reduced ? 0 : 0.25, ease: 'easeOut' }}
+                        >
+                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                        </motion.span>
+                      </button>
+                    </h3>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          id={`faq-answer-${index}`}
+                          role="region"
+                          aria-labelledby={`faq-question-${index}`}
+                          className="overflow-hidden text-sm leading-relaxed text-ink-600 dark:text-ink-300"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={motionTransition({ duration: reduced ? 0.12 : 0.3 })}
+                        >
+                          <p className="px-6 pb-6 pr-12">{faq.answer}</p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </Reveal>
+          </div>
+        </SectionReveal>
+      )}
 
       {/* ---------- Closing CTA ---------- */}
       <SectionReveal index={10} className="container-page pb-20 pt-4">

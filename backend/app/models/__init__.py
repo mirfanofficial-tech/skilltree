@@ -3,6 +3,7 @@
 from app.models.affiliate import Affiliate, AffiliateStatus, affiliate_status_enum
 from app.models.audit import AuditLog
 from app.models.commission import Commission, CommissionStatus, commission_status_enum
+from app.models.content import Faq, Review, TeamMember
 from app.models.course import Course, Lesson, LessonProgress
 from app.models.enrollment import Enrollment
 from app.models.order import Order, OrderStatus, order_status_enum
@@ -42,6 +43,9 @@ __all__ = [
     "Setting",
     "User",
     "UserRole",
+    "Faq",
+    "Review",
+    "TeamMember",
     "user_role_enum",
 ]
 
