@@ -171,6 +171,14 @@ export interface AffiliateDashboard {
   recentReferrals: Referral[];
 }
 
+export interface LeaderboardEntry {
+  position: number;
+  name: string;
+  rankName: string | null;
+  totalSales: number;
+  isYou: boolean;
+}
+
 export interface Payout {
   id: string;
   affiliateId: string;

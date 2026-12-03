@@ -288,7 +288,7 @@ export default function PayoutsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Affiliate program"
-        title="Payouts"
+        title="Withdrawals"
         description="Request payment of your approved commissions and review previous payout requests."
         actions={
           <Link to="/affiliate">

@@ -46,6 +46,14 @@ const CoursePlayerPage = lazy(() => import('@/pages/dashboard/CoursePlayerPage')
 const OrdersPage = lazy(() => import('@/pages/dashboard/OrdersPage'));
 const ProfilePage = lazy(() => import('@/pages/dashboard/ProfilePage'));
 
+const CertificatesPage = lazy(() => import('@/pages/dashboard/CertificatesPage'));
+const CertificatePage = lazy(() => import('@/pages/dashboard/CertificatePage'));
+const ComingSoonPage = lazy(() => import('@/pages/ComingSoonPage'));
+const LinkGeneratorPage = lazy(() => import('@/pages/affiliate/LinkGeneratorPage'));
+const LeaderboardPage = lazy(() => import('@/pages/affiliate/LeaderboardPage'));
+const CommissionPage = lazy(() => import('@/pages/affiliate/CommissionPage'));
+const UpgradePlanPage = lazy(() => import('@/pages/affiliate/UpgradePlanPage'));
+
 const AffiliateDashboardPage = lazy(() => import('@/pages/affiliate/AffiliateDashboardPage'));
 const ReferralsPage = lazy(() => import('@/pages/affiliate/ReferralsPage'));
 const PayoutsPage = lazy(() => import('@/pages/affiliate/PayoutsPage'));
@@ -63,6 +71,16 @@ const AdminContentPage = lazy(() => import('@/pages/admin/AdminContentPage'));
 const AdminPayoutsPage = lazy(() => import('@/pages/admin/AdminPayoutsPage'));
 const AdminSettingsPage = lazy(() => import('@/pages/admin/AdminSettingsPage'));
 const AdminAuditLogPage = lazy(() => import('@/pages/admin/AdminAuditLogPage'));
+
+/** Affiliate menu entries that have no feature behind them yet. */
+const AFFILIATE_UPCOMING = [
+  ['discount-code', 'My Discount Code', 'Your personal discount code for the people you refer.'],
+  ['community', 'Community', 'Meet and learn with other members.'],
+  ['marketing', 'Marketing Tools', 'Material to help you promote packages.'],
+  ['trainings', 'Trainings', 'Guidance on promoting packages responsibly.'],
+  ['discounts', 'Discounts', 'Current offers on packages.'],
+  ['rewards', 'Rewards', 'Rewards for your sales achievements.'],
+] as const;
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -184,6 +202,12 @@ function AppRoutes() {
           <Route index element={<DashboardHomePage />} />
           <Route path="courses" element={<MyCoursesPage />} />
           <Route path="courses/:courseId" element={<CoursePlayerPage />} />
+          <Route path="certificates" element={<CertificatesPage />} />
+          <Route path="certificates/:courseId" element={<CertificatePage />} />
+          <Route
+            path="community"
+            element={<ComingSoonPage title="Community" description="Meet and learn with other members." />}
+          />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
@@ -202,6 +226,14 @@ function AppRoutes() {
           <Route index element={<AffiliateDashboardPage />} />
           <Route path="referrals" element={<ReferralsPage />} />
           <Route path="payouts" element={<PayoutsPage />} />
+          <Route path="links" element={<LinkGeneratorPage />} />
+          <Route path="leaderboard" element={<LeaderboardPage />} />
+          <Route path="commission" element={<CommissionPage />} />
+          <Route path="upgrade" element={<UpgradePlanPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          {AFFILIATE_UPCOMING.map(([path, title, description]) => (
+            <Route key={path} path={path} element={<ComingSoonPage title={title} description={description} />} />
+          ))}
         </Route>
 
         {/* Admin panel */}

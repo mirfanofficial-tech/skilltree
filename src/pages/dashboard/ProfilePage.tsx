@@ -109,8 +109,15 @@ export default function ProfilePage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Account"
-        title="Profile & password"
+        title="My profile"
         description="Keep your personal details up to date and protect your account."
+        actions={
+          <Link to="/dashboard/orders">
+            <Button variant="outline" size="sm">
+              Orders & invoices
+            </Button>
+          </Link>
+        }
       />
 
       <Card>

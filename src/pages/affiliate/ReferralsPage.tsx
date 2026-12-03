@@ -83,7 +83,7 @@ export default function ReferralsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Affiliate program"
-        title="Referrals"
+        title="My Affiliates"
         description="Every package purchase made through your referral link, with its commission status."
         actions={
           <Link to="/affiliate">

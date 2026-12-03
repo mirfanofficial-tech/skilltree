@@ -93,12 +93,12 @@ export default function AffiliateDashboardPage() {
             <>
               <Link to="/affiliate/referrals">
                 <Button variant="outline" size="sm">
-                  <Users className="h-4 w-4" /> Referrals
+                  <Users className="h-4 w-4" /> My Affiliates
                 </Button>
               </Link>
               <Link to="/affiliate/payouts">
                 <Button size="sm">
-                  <Wallet className="h-4 w-4" /> Payouts
+                  <Wallet className="h-4 w-4" /> Withdrawals
                 </Button>
               </Link>
             </>

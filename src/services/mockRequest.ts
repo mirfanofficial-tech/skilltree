@@ -195,6 +195,12 @@ function resolveAffiliate(db: MockDatabase, code?: string) {
   );
 }
 
+/** "Jordan Lee" -> "Jordan L." so the leaderboard does not publish full names. */
+function shortName(name: string) {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return rest.length ? `${first} ${rest[rest.length - 1][0]}.` : first;
+}
+
 function affiliateForUser(db: MockDatabase, userId: string): AffiliateProfile {
   let profile = db.affiliates.find((item) => item.userId === userId);
   if (!profile) {
@@ -625,6 +631,28 @@ export async function mockRequest<T>(
     const user = currentUser(db);
     const profile = affiliateForUser(db, user.id);
     return affiliateDashboard(db, profile) as T;
+  }
+
+  if (path === '/affiliate/leaderboard' && method === 'GET') {
+    const user = currentUser(db);
+    if (!db.affiliates.some((item) => item.userId === user.id)) fail('Affiliate account required.', 403);
+    const sales = (affiliateId: string) =>
+      db.referrals
+        .filter((item) => item.affiliateId === affiliateId && item.status === 'paid')
+        .reduce((sum, item) => sum + item.orderAmount, 0);
+    return db.affiliates
+      .filter((item) => item.status === 'approved')
+      .map((affiliate) => ({ affiliate, totalSales: sales(affiliate.id) }))
+      .filter((row) => row.totalSales > 0)
+      .sort((a, b) => b.totalSales - a.totalSales)
+      .slice(0, 20)
+      .map((row, index) => ({
+        position: index + 1,
+        name: shortName(row.affiliate.user.name),
+        rankName: row.affiliate.rank?.name ?? null,
+        totalSales: row.totalSales,
+        isYou: row.affiliate.userId === user.id,
+      })) as T;
   }
 
   if (path === '/affiliate/referrals' && method === 'GET') {

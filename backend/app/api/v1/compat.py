@@ -1210,6 +1210,47 @@ async def affiliate_dashboard(
     }
 
 
+def short_name(full_name: str) -> str:
+    """Shorten "Jordan Lee" to "Jordan L." so full names are not published."""
+    parts = full_name.split()
+    if len(parts) < 2:
+        return full_name.strip() or "Affiliate"
+    return f"{parts[0]} {parts[-1][0]}."
+
+
+@router.get("/affiliate/leaderboard")
+async def affiliate_leaderboard(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if await db.scalar(select(Affiliate.id).where(Affiliate.user_id == current_user.id)) is None:
+        raise ForbiddenError("Affiliate account required.")
+    sales = func.sum(Order.amount)
+    rows = (
+        await db.execute(
+            select(Affiliate.user_id, User.full_name, RankTier.name, sales)
+            .join(User, User.id == Affiliate.user_id)
+            .join(Order, Order.affiliate_id == Affiliate.id)
+            .outerjoin(RankTier, RankTier.id == Affiliate.rank_id)
+            .where(Affiliate.status == AffiliateStatus.ACTIVE, Order.status == OrderStatus.PAID)
+            .group_by(Affiliate.id, Affiliate.user_id, User.full_name, RankTier.name)
+            .having(sales > 0)
+            .order_by(sales.desc(), Affiliate.id)
+            .limit(20)
+        )
+    ).all()
+    return [
+        {
+            "position": position,
+            "name": short_name(full_name or ""),
+            "rankName": rank_name,
+            "totalSales": money(total),
+            "isYou": user_id == current_user.id,
+        }
+        for position, (user_id, full_name, rank_name, total) in enumerate(rows, start=1)
+    ]
+
+
 @router.get("/affiliate/referrals")
 async def affiliate_referrals(
     paging: Paging = Depends(),

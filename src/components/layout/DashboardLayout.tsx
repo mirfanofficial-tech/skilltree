@@ -3,28 +3,42 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
+  ArrowRight,
   Award,
   BadgeDollarSign,
+  BadgePercent,
+  Banknote,
   BookOpen,
   ChevronLeft,
   ClipboardList,
-  FileText,
   Gauge,
+  Gem,
+  Gift,
   HelpCircle,
   History,
+  House,
   LayoutDashboard,
+  Link2,
   LogOut,
+  Megaphone,
   Menu,
   Moon,
   Package,
   Receipt,
+  ScrollText,
   Settings,
-  ShieldCheck,
   Star,
   Sun,
+  Tag,
+  Ticket,
+  Trophy,
+  User,
+  UserPlus,
   Users,
   UsersRound,
+  Video,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { PageTransition } from '@/components/animation/PageTransition';
@@ -36,7 +50,71 @@ import { initials, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
 
 type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean };
-type NavGroup = { label: string; items: NavItem[] };
+type Panel = 'student' | 'affiliate' | 'admin';
+
+const PANEL_LABELS: Record<Panel, string> = {
+  student: 'Student panel navigation',
+  affiliate: 'Affiliate panel navigation',
+  admin: 'Admin panel navigation',
+};
+
+const item = (to: string, label: string, Icon: LucideIcon, end?: boolean): NavItem => ({
+  to,
+  label,
+  icon: <Icon className="h-5 w-5 shrink-0" strokeWidth={1.6} aria-hidden="true" />,
+  end,
+});
+
+const NAVIGATION: Record<Panel, NavItem[]> = {
+  student: [
+    item('/', 'Home', House, true),
+    item('/dashboard', 'Dashboard', LayoutDashboard, true),
+    item('/dashboard/courses', 'My Courses', BookOpen),
+    item('/dashboard/certificates', 'Certificates', ScrollText),
+    item('/dashboard/community', 'Community', UsersRound),
+    item('/dashboard/profile', 'My Profile', User),
+  ],
+  affiliate: [
+    item('/affiliate', 'Dashboard', LayoutDashboard, true),
+    item('/affiliate/referrals', 'My Affiliates', UserPlus),
+    item('/affiliate/discount-code', 'My Discount Code', Ticket),
+    item('/affiliate/links', 'Link Generator', Link2),
+    item('/affiliate/leaderboard', 'Leaderboard', Trophy),
+    item('/affiliate/payouts', 'Withdrawals', Banknote),
+    item('/affiliate/community', 'Community', UsersRound),
+    item('/affiliate/marketing', 'Marketing Tools', Megaphone),
+    item('/affiliate/trainings', 'Trainings', Video),
+    item('/affiliate/discounts', 'Discounts', Tag),
+    item('/affiliate/commission', 'Commission', BadgePercent),
+    item('/affiliate/rewards', 'Rewards', Gift),
+    item('/affiliate/profile', 'Profile', User),
+    item('/affiliate/upgrade', 'Upgrade Plan', Gem),
+  ],
+  admin: [
+    item('/admin', 'Overview', Gauge, true),
+    item('/admin/packages', 'Packages', Package),
+    item('/admin/courses', 'Courses & lessons', BookOpen),
+    item('/admin/users', 'Users', Users),
+    item('/admin/orders', 'Orders', Receipt),
+    item('/admin/affiliates', 'Affiliates', BadgeDollarSign),
+    item('/admin/ranks', 'Ranks', Award),
+    item('/admin/payouts', 'Payouts', ClipboardList),
+    item('/admin/reviews', 'Reviews', Star),
+    item('/admin/team', 'Team', UsersRound),
+    item('/admin/faqs', 'FAQs', HelpCircle),
+    item('/admin/settings', 'Settings', Settings),
+    item('/admin/audit-log', 'Audit log', History),
+  ],
+};
+
+const navClass = (active: boolean, compact: boolean) =>
+  clsx(
+    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
+    compact && 'justify-center px-2',
+    active
+      ? 'bg-slate-200 text-slate-900 dark:bg-slate-800 dark:text-white'
+      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white',
+  );
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -51,48 +129,20 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
 
   if (!user) return null;
 
-  const groups: NavGroup[] = [];
-  if (user.roles.includes('admin')) {
-    groups.push({
-      label: 'Administration',
-      items: [
-        { to: '/admin', label: 'Overview', icon: <Gauge className="h-4 w-4" />, end: true },
-        { to: '/admin/packages', label: 'Packages', icon: <Package className="h-4 w-4" /> },
-        { to: '/admin/courses', label: 'Courses & lessons', icon: <BookOpen className="h-4 w-4" /> },
-        { to: '/admin/users', label: 'Users', icon: <Users className="h-4 w-4" /> },
-        { to: '/admin/orders', label: 'Orders', icon: <Receipt className="h-4 w-4" /> },
-        { to: '/admin/affiliates', label: 'Affiliates', icon: <BadgeDollarSign className="h-4 w-4" /> },
-        { to: '/admin/ranks', label: 'Ranks', icon: <Award className="h-4 w-4" /> },
-        { to: '/admin/payouts', label: 'Payouts', icon: <ClipboardList className="h-4 w-4" /> },
-        { to: '/admin/reviews', label: 'Reviews', icon: <Star className="h-4 w-4" /> },
-        { to: '/admin/team', label: 'Team', icon: <UsersRound className="h-4 w-4" /> },
-        { to: '/admin/faqs', label: 'FAQs', icon: <HelpCircle className="h-4 w-4" /> },
-        { to: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
-        { to: '/admin/audit-log', label: 'Audit log', icon: <History className="h-4 w-4" /> },
-      ],
-    });
-  }
-  if (user.roles.includes('affiliate')) {
-    groups.push({
-      label: 'Affiliate',
-      items: [
-        { to: '/affiliate', label: 'Affiliate dashboard', icon: <BadgeDollarSign className="h-4 w-4" />, end: true },
-        { to: '/affiliate/referrals', label: 'Referrals', icon: <Users className="h-4 w-4" /> },
-        { to: '/affiliate/payouts', label: 'My payouts', icon: <Receipt className="h-4 w-4" /> },
-      ],
-    });
-  }
-  groups.push({
-    label: 'Learning',
-    items: [
-      { to: '/dashboard', label: 'My dashboard', icon: <LayoutDashboard className="h-4 w-4" />, end: true },
-      { to: '/dashboard/orders', label: 'Orders & invoices', icon: <FileText className="h-4 w-4" /> },
-      { to: '/dashboard/profile', label: 'Profile & password', icon: <ShieldCheck className="h-4 w-4" /> },
-    ],
-  });
+  const panel: Panel = location.pathname.startsWith('/admin')
+    ? 'admin'
+    : location.pathname.startsWith('/affiliate')
+      ? 'affiliate'
+      : 'student';
 
-  const onAffiliatePage = location.pathname.startsWith('/affiliate');
-  const canSwitchPanel = user.roles.includes('affiliate');
+  const switches: NavItem[] = [];
+  if (panel !== 'student') switches.push(item('/dashboard', 'Student Panel', ArrowRight));
+  if (panel !== 'affiliate' && user.roles.includes('affiliate')) {
+    switches.push(item('/affiliate', 'Affiliate Panel', ArrowRight));
+  }
+  if (panel !== 'admin' && user.roles.includes('admin')) {
+    switches.push(item('/admin', 'Admin Panel', ArrowRight));
+  }
 
   const handleLogout = () => {
     logout();
@@ -118,51 +168,43 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           <X className="h-5 w-5" />
         </button>
       </div>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Dashboard navigation">
-        {groups.map((group) => (
-          <div key={group.label}>
-            <p
-              className={clsx(
-                'mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500',
-                compact && 'sr-only',
-              )}
+      <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label={PANEL_LABELS[panel]}>
+        <div className="space-y-1">
+          {NAVIGATION[panel].map((entry) => (
+            <NavLink
+              key={entry.to}
+              to={entry.to}
+              end={entry.end}
+              title={compact ? entry.label : undefined}
+              className={({ isActive }) => navClass(isActive, compact)}
             >
-              {group.label}
-            </p>
-            <div className="space-y-1">
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    clsx(
-                      'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
-                      compact && 'justify-center px-2',
-                      isActive
-                        ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white',
-                    )
-                  }
-                >
-                  {item.icon}
-                  <span className={clsx('truncate', compact && 'sr-only')}>{item.label}</span>
-                </NavLink>
-              ))}
-            </div>
+              {entry.icon}
+              <span className={clsx('truncate', compact && 'sr-only')}>{entry.label}</span>
+            </NavLink>
+          ))}
+        </div>
+        {switches.length > 0 && (
+          <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            {switches.map((entry) => (
+              <Link
+                key={entry.to}
+                to={entry.to}
+                title={compact ? entry.label : undefined}
+                className={navClass(true, compact)}
+              >
+                {entry.icon}
+                <span className={clsx('truncate', compact && 'sr-only')}>{entry.label}</span>
+              </Link>
+            ))}
           </div>
-        ))}
+        )}
       </nav>
       <div className="border-t border-slate-200 p-3 dark:border-slate-800">
-        <Link
-          to="/"
-          className={clsx(
-            'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900',
-            compact && 'justify-center px-2',
-          )}
-        >
-          <ChevronLeft className="h-4 w-4" /> <span className={clsx(compact && 'sr-only')}>Back to site</span>
-        </Link>
+        {panel === 'admin' && (
+          <Link to="/" className={navClass(false, compact)}>
+            <ChevronLeft className="h-5 w-5" /> <span className={clsx(compact && 'sr-only')}>Back to site</span>
+          </Link>
+        )}
         <button
           type="button"
           onClick={handleLogout}
@@ -171,23 +213,8 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
             compact && 'justify-center px-2',
           )}
         >
-          <LogOut className="h-4 w-4" /> <span className={clsx(compact && 'sr-only')}>Sign out</span>
+          <LogOut className="h-5 w-5" /> <span className={clsx(compact && 'sr-only')}>Sign out</span>
         </button>
-        {canSwitchPanel && (
-          <Link
-            to={onAffiliatePage ? '/dashboard' : '/affiliate'}
-            className={clsx(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/60',
-              compact && 'justify-center px-2',
-            )}
-            title={onAffiliatePage ? 'Switch to learning dashboard' : 'Switch to affiliate dashboard'}
-          >
-            {onAffiliatePage ? <BookOpen className="h-4 w-4" /> : <BadgeDollarSign className="h-4 w-4" />}
-            <span className={clsx('truncate', compact && 'sr-only')}>
-              {onAffiliatePage ? 'Learning dashboard' : 'Affiliate dashboard'}
-            </span>
-          </Link>
-        )}
       </div>
     </div>
   );
@@ -197,11 +224,12 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       className={clsx(
         'min-h-screen bg-slate-50 text-slate-900 transition-[padding] duration-200 ease-out dark:bg-slate-950 dark:text-slate-100',
         collapsed ? 'lg:pl-20' : 'lg:pl-64',
+        'print:!pl-0',
       )}
     >
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-40 hidden border-r border-slate-200 transition-[width] duration-200 ease-out dark:border-slate-800 lg:block',
+          'fixed inset-y-0 left-0 z-40 hidden border-r border-slate-200 transition-[width] duration-200 ease-out dark:border-slate-800 lg:block print:!hidden',
           collapsed ? 'w-20' : 'w-64',
         )}
       >
@@ -234,7 +262,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       </AnimatePresence>
 
       <div>
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90 sm:px-6">
+        <header className="sticky top-0 z-30 flex print:hidden h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90 sm:px-6">
           <div className="flex items-center gap-2">
           <button
             type="button"
