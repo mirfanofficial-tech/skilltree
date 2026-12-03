@@ -59,6 +59,25 @@ the server (`PROXY_NETWORK`, default `royal-vacation_default`) as
 Buyers pay outside the platform and upload a receipt; an administrator approves
 the order. Receiving accounts are entered under Admin, Settings.
 
-## Before real members use it
+## Backups
 
-There are no scheduled database backups yet.
+`backup.sh` writes the database and the uploaded receipts to
+`~/skilltree/backups` and keeps 14 days. Schedule it with `crontab -e`:
+
+```
+30 21 * * * /home/ubuntu/skilltree/backup.sh >> /home/ubuntu/skilltree/backups/backup.log 2>&1
+```
+
+Backups on the same disk do not survive losing the server, so copy them
+elsewhere. Keep a copy of `.env` too, stored apart from them: without
+`ENCRYPTION_KEY` the KYC records cannot be read.
+
+Restore (this replaces the current data):
+
+```bash
+cd ~/skilltree
+docker compose stop api web
+gunzip -c backups/db-<stamp>.sql.gz | docker compose exec -T postgres psql -U skilltree -d skilltree
+docker compose start api web
+docker compose exec -T api tar -C /app -xzf - < backups/uploads-<stamp>.tar.gz
+```
