@@ -2,11 +2,22 @@
 export function getEmbedUrl(url: string): string | null {
   if (!url) return null;
   const clean = url.trim();
-  const youtube = clean.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/);
+  const youtube = clean.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([\w-]{11})/);
   if (youtube) return `https://www.youtube-nocookie.com/embed/${youtube[1]}`;
   const vimeo = clean.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}`;
   return null;
+}
+
+/** A link that points straight at a video file. */
+export function isVideoFile(url: string): boolean {
+  return /^https?:\/\/\S+\.(mp4|webm|ogg)(\?\S*)?$/i.test(url.trim());
+}
+
+export function getVideoThumbnail(url: string): string | null {
+  const embed = getEmbedUrl(url);
+  const id = embed?.match(/youtube-nocookie\.com\/embed\/([\w-]{11})/)?.[1];
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
 }
 
 export function isPlayableVideo(url: string): boolean {

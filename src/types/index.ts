@@ -385,6 +385,8 @@ export interface Review extends ContentItem {
   detail: string;
   quote: string;
   rating: number;
+  /** Set for video reviews. */
+  videoUrl?: string;
 }
 
 export interface TeamMember extends ContentItem {

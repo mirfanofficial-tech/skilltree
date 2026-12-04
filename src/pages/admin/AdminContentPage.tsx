@@ -62,13 +62,20 @@ const configs: Record<ContentKind, Config> = {
   reviews: {
     title: 'Reviews',
     singular: 'review',
-    description: 'Testimonials shown in the homepage carousel.',
+    description: 'Written and video reviews shown on the Reviews page; written ones also on the homepage.',
     primary: 'name',
     secondary: 'quote',
     fields: [
       { name: 'name', label: 'Name', required: true, maxLength: 120 },
       { name: 'detail', label: 'Course or role', maxLength: 160 },
-      { name: 'quote', label: 'Review', type: 'textarea', required: true, maxLength: 2000 },
+      { name: 'quote', label: 'Written review', type: 'textarea', maxLength: 2000 },
+      {
+        name: 'videoUrl',
+        label: 'Video link',
+        type: 'url',
+        maxLength: 500,
+        hint: 'For a video review: a YouTube, Vimeo or .mp4 link plays on the page; other links open in a new tab.',
+      },
       { name: 'rating', label: 'Rating (1 to 5)', type: 'rating', required: true },
     ],
   },
@@ -136,6 +143,9 @@ function validate(config: Config, values: Draft): Record<string, string> {
         errors[field.name] = 'Use at most 10 tags of 40 characters each.';
       }
     }
+  }
+  if ('videoUrl' in values && !values.quote.trim() && !values.videoUrl.trim()) {
+    errors.quote = 'Add the written review or a video link.';
   }
   if (!/^\d{1,5}$/.test(values.sortOrder.trim())) errors.sortOrder = 'Enter a whole number, zero or greater.';
   return errors;
@@ -214,7 +224,7 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
       cell: (item) => (
         <span className="block max-w-md">
           <span className="block font-medium text-slate-900 dark:text-white">{text(item, config.primary)}</span>
-          <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{text(item, config.secondary)}</span>
+          <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{text(item, config.secondary) || text(item, 'videoUrl')}</span>
         </span>
       ),
     },

@@ -27,6 +27,7 @@ const publicLinks = [
   { to: '/', label: 'Home', end: true },
   { to: '/packages', label: 'Packages' },
   { to: '/about', label: 'About' },
+  { to: '/reviews', label: 'Reviews' },
   { to: '/blogs', label: 'Blog' },
   { to: '/courses', label: 'Courses' },
   { to: '/contact', label: 'Contact' },

@@ -13,6 +13,7 @@ const groups = [
       { to: '/packages', label: 'All packages' },
       { to: '/#popular-courses', label: 'Popular courses' },
       { to: '/about', label: 'About us' },
+      { to: '/reviews', label: 'Reviews' },
       { to: '/contact', label: 'Contact' },
     ],
   },

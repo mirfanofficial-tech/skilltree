@@ -1,5 +1,5 @@
 from app.models.user import UserRole
-from app.tests.conftest import create_user
+from app.tests.conftest import auth_headers, create_user
 
 BASE = "/api/v1/compat"
 
@@ -33,6 +33,21 @@ async def test_admin_manages_content_and_public_sees_active_only(client, db_sess
 
         assert (await client.delete(f"{BASE}/admin/{path}/{item_id}", headers=admin)).status_code == 200
         assert (await client.get(f"{BASE}/admin/{path}", headers=admin)).json() == []
+
+
+async def test_reviews_can_be_written_or_video(client, db_session):
+    # A token issued directly, so this test does not use up the shared login limit.
+    boss = await create_user(db_session, "video-admin@example.com", UserRole.ADMIN)
+    await db_session.commit()
+    admin = auth_headers(boss)
+    url = f"{BASE}/admin/reviews"
+    video = {"name": "Sam", "videoUrl": "https://youtu.be/abcdefghijk"}
+    assert (await client.post(url, json=video, headers=admin)).status_code == 201
+    assert (await client.post(url, json={"name": "Alex", "quote": "Great"}, headers=admin)).status_code == 201
+    for bad in ({"name": "Empty"}, {"name": "Bad", "videoUrl": "javascript:alert(1)"}):
+        assert (await client.post(url, json=bad, headers=admin)).status_code == 422, bad
+    shown = (await client.get(f"{BASE}/reviews")).json()
+    assert sorted(item["videoUrl"] for item in shown) == ["", "https://youtu.be/abcdefghijk"]
 
 
 async def test_community_links_accept_only_web_addresses(client, db_session):

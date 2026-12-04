@@ -4,22 +4,23 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
-import { ArrowLeft, ArrowRight, Quote, Star } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Star } from 'lucide-react';
+import { ReviewCard } from '@/components/reviews/ReviewCard';
 import { Reveal } from '@/components/animation/Reveal';
 import { SectionReveal } from '@/components/animation/SectionReveal';
-import { Card } from '@/components/ui/Card';
 import { contentService } from '@/services/contentService';
-import type { Review } from '@/types';
-import { gradientFor, initials } from '@/utils/format';
 
 /** Student testimonials in a carousel: one card on mobile, three on desktop. */
 export function ReviewsSection({ index }: { index: number }) {
   const reduced = useReducedMotion();
   const isDesktop = useMediaQuery('(min-width: 768px)');
-  const { data: reviews = [] } = useQuery({
+  const { data = [] } = useQuery({
     queryKey: ['content', 'reviews'],
     queryFn: () => contentService.list('reviews'),
   });
+  // The carousel shows written reviews; videos are on the Reviews page.
+  const reviews = data.filter((review) => review.quote);
   const visible = isDesktop ? 3 : 1;
   /** Number of positions the row of cards can rest at. */
   const positions = Math.max(reviews.length - visible + 1, 1);
@@ -34,38 +35,10 @@ export function ReviewsSection({ index }: { index: number }) {
   }, [reduced, positions]);
 
   // Managed from Admin → Reviews; the section is left out when there is nothing to show.
-  if (reviews.length === 0) return null;
+  if (data.length === 0) return null;
 
   const safeIndex = Math.min(slideIndex, positions - 1);
-  const average = reviews.reduce((total, review) => total + review.rating, 0) / reviews.length;
-
-  const renderCard = (review: Review) => (
-    <Card interactive className="flex h-full flex-col p-6">
-      <div className="flex items-center justify-between">
-        <div className="flex gap-0.5 text-amber-500" role="img" aria-label={`Rated ${review.rating} out of 5 stars`}>
-          {Array.from({ length: 5 }).map((_, star) => (
-            <Star key={star} className={clsx('h-3.5 w-3.5', star < review.rating && 'fill-current')} aria-hidden="true" />
-          ))}
-        </div>
-        <Quote className="h-6 w-6 text-brand-200 dark:text-brand-900" aria-hidden="true" />
-      </div>
-      <p className="mt-4 flex-1 text-sm leading-relaxed text-ink-600 dark:text-ink-300">
-        “{review.quote}”
-      </p>
-      <div className="mt-5 flex items-center gap-3 border-t border-ink-100 pt-4 dark:border-ink-800">
-        <span
-          className={`flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br text-xs font-bold text-white ${gradientFor(review.name)}`}
-          aria-hidden="true"
-        >
-          {initials(review.name)}
-        </span>
-        <div>
-          <p className="text-sm font-semibold text-ink-950 dark:text-white">{review.name}</p>
-          <p className="text-xs text-ink-500 dark:text-ink-400">{review.detail}</p>
-        </div>
-      </div>
-    </Card>
-  );
+  const average = data.reduce((total, review) => total + review.rating, 0) / data.length;
 
   return (
     <SectionReveal
@@ -105,7 +78,7 @@ export function ReviewsSection({ index }: { index: number }) {
             >
               {reviews.map((review) => (
                 <div key={review.id} className="w-full shrink-0 pr-4 md:w-1/3">
-                  {renderCard(review)}
+                  <ReviewCard review={review} />
                 </div>
               ))}
             </motion.div>
@@ -144,6 +117,11 @@ export function ReviewsSection({ index }: { index: number }) {
             </button>
           </div>
         </div>
+        <p className="mt-8 text-center">
+          <Link to="/reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            See all reviews, including videos <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </p>
       </div>
     </SectionReveal>
   );

@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,8 +35,15 @@ class ContentIn(BaseModel):
 class ReviewIn(ContentIn):
     name: Annotated[str, _text(120)]
     detail: Annotated[str, _text(160, 0)] = ""
-    quote: Annotated[str, _text(2000)]
+    quote: Annotated[str, _text(2000, 0)] = ""
     rating: int = Field(5, ge=1, le=5)
+    videoUrl: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^$|^https?://\S+$")] = ""
+
+    @model_validator(mode="after")
+    def something_to_show(self) -> "ReviewIn":
+        if not self.quote and not self.videoUrl:
+            raise ValueError("Add the written review or a video link.")
+        return self
 
 
 class TeamMemberIn(ContentIn):
@@ -133,7 +140,7 @@ def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str,
     router.add_api_route(f"/admin/{path}/{{item_id}}", delete, methods=["DELETE"], name=f"{path}_delete")
 
 
-_register("reviews", Review, ReviewIn, ("name", "detail", "quote", "rating"), "Review")
+_register("reviews", Review, ReviewIn, ("name", "detail", "quote", "rating", "videoUrl"), "Review")
 _register("team", TeamMember, TeamMemberIn, ("name", "role", "bio", "tags"), "Team member")
 _register("faqs", Faq, FaqIn, ("question", "answer"), "FAQ")
 _register("community", CommunityLink, CommunityLinkIn, ("platform", "label", "url"), "Community link")

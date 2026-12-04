@@ -15,6 +15,8 @@ class Review(UUIDMixin, TimestampMixin, Base):
     detail: Mapped[str] = mapped_column(String(160), default="", nullable=False)
     quote: Mapped[str] = mapped_column(Text, nullable=False)
     rating: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    # Named as the API field; blank for written reviews.
+    videoUrl: Mapped[str] = mapped_column("video_url", String(500), default="", nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True, nullable=False)
 

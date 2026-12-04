@@ -23,6 +23,7 @@ const PackageDetailPage = lazy(() => import('@/pages/public/PackageDetailPage'))
 const CourseDetailPage = lazy(() => import('@/pages/public/CourseDetailPage'));
 const AboutPage = lazy(() => import('@/pages/public/AboutPage'));
 const CoursesPage = lazy(() => import('@/pages/public/CoursesPage'));
+const ReviewsPage = lazy(() => import('@/pages/public/ReviewsPage'));
 const BlogsPage = lazy(() => import('@/pages/public/BlogsPage'));
 const ContactPage = lazy(() => import('@/pages/public/ContactPage'));
 const TermsPage = lazy(() => import('@/pages/public/TermsPage'));
@@ -129,6 +130,7 @@ function AppRoutes() {
           <Route path="about" element={<AboutPage />} />
           <Route path="courses" element={<CoursesPage />} />
           <Route path="blogs" element={<BlogsPage />} />
+          <Route path="reviews" element={<ReviewsPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="terms" element={<TermsPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
