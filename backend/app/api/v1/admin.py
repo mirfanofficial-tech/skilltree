@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user, require_admin
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.db.session import get_db
 from app.models.affiliate import Affiliate, AffiliateStatus
 from app.models.audit import AuditLog
@@ -632,6 +632,8 @@ async def update_setting(
     admin: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if key == "captcha":
+        raise ForbiddenError("Captcha keys are managed by a super administrator.")
     row = await setting_service.set_value(db, key, value)
     await _audit(db, admin, "update", "setting", key, {"value": value})
     await db.commit()

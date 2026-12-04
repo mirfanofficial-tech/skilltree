@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_captcha
 from app.db.session import get_db
 from app.schemas.auth import (
     ChangePasswordIn,
@@ -27,12 +27,17 @@ def client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-@router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=TokenOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_captcha)],
+)
 async def register(data: RegisterIn, request: Request, db: AsyncSession = Depends(get_db)):
     return await auth_service.register(db, data, client_ip(request))
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post("/login", response_model=TokenOut, dependencies=[Depends(require_captcha)])
 async def login(data: LoginIn, request: Request, db: AsyncSession = Depends(get_db)):
     return await auth_service.authenticate(db, data, client_ip(request))
 

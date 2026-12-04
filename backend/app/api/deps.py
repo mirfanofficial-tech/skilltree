@@ -11,6 +11,7 @@ from app.core.security import decode_token
 from app.db.session import get_db
 from app.models.affiliate import Affiliate, AffiliateStatus
 from app.models.user import User, UserRole
+from app.services import captcha_service
 
 bearer_scheme = HTTPBearer(auto_error=False, description="JWT access token")
 
@@ -42,6 +43,16 @@ async def require_admin(
     if not allowed.intersection(await permissions_of(db, current_user)):
         raise ForbiddenError("Your admin role does not allow this action.")
     return current_user
+
+
+async def require_captcha(request: Request, db: AsyncSession = Depends(get_db)) -> None:
+    """Check the reCAPTCHA token sent with a sign-in or sign-up, when switched on."""
+    try:
+        body = await request.json()
+        token = str(body.get("captchaToken") or "")
+    except (ValueError, AttributeError):
+        token = ""
+    await captcha_service.check(db, token[:4000])
 
 
 async def require_super_admin(current_user: User = Depends(get_current_user)) -> User:

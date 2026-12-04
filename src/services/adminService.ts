@@ -1,4 +1,5 @@
 import type {
+  CaptchaConfig,
   AdminDashboard,
   AffiliateProfile,
   AuditLog,
@@ -72,5 +73,8 @@ export const adminService = {
   updateSettings: (payload: Settings) => api.put<Settings>('/admin/settings', payload),
   auditLogs: (params?: AdminParams) => api.get<Paginated<AuditLog>>('/admin/audit-logs', params),
   downloadBackup: (password: string) => downloadFile('/admin/backups', { password }),
+  captcha: () => api.get<CaptchaConfig>('/admin/captcha'),
+  saveCaptcha: (payload: { enabled: boolean; siteKey: string; secretKey: string; captchaToken: string }) =>
+    api.put<CaptchaConfig>('/admin/captcha', payload),
   resetDemo: () => api.post<{ success: boolean }>('/admin/demo/reset'),
 };

@@ -14,6 +14,7 @@ from sqlalchemy import event  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app.core.rate_limit import rate_limiter  # noqa: E402
 from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
@@ -24,6 +25,13 @@ from app.models.kyc import KycSubmission  # noqa: E402
 from app.models.order import Order, OrderStatus  # noqa: E402
 from app.models.package import Package, PackageCourse  # noqa: E402
 from app.models.user import User, UserRole  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Each test starts with its own login allowance; they all share one test address."""
+    rate_limiter._hits.clear()
+    rate_limiter._counters.clear()
 
 
 @pytest.fixture

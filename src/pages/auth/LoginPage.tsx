@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
 import { FormField, Input } from '@/components/ui/FormField';
 import { InfoNote } from '@/components/ui/Misc';
+import { useCaptcha } from '@/components/Recaptcha';
 import { useAuth } from '@/hooks/useAuth';
 import { errorMessage } from '@/services/errors';
 import { getRefCookie } from '@/utils/referral';
@@ -24,27 +26,39 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const refCode = getRefCookie();
+  const captcha = useCaptcha();
   const from = (location.state as { from?: string } | null)?.from || '/dashboard';
 
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
+  // Drop an earlier "please complete the captcha" message once it has been done.
+  useEffect(() => {
+    if (captcha.token) clearErrors('root');
+  }, [captcha.token, clearErrors]);
+
   const onSubmit = async (values: LoginValues) => {
+    if (captcha.missing) {
+      setError('root', { message: 'Please complete the captcha.' });
+      return;
+    }
     try {
-      await login(values.email, values.password);
+      await login(values.email, values.password, captcha.token || undefined);
       notify.success('Welcome back!');
       navigate(from, { replace: true });
     } catch (error) {
       const message = errorMessage(error);
       setError('root', { message });
       notify.error(message);
+      captcha.reset();
     }
   };
 
@@ -94,6 +108,8 @@ export default function LoginPage() {
                 </Link>
               </p>
             </div>
+
+            {captcha.widget}
 
             {errors.root?.message && (
               <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">

@@ -54,6 +54,12 @@ the server (`PROXY_NETWORK`, default `royal-vacation_default`) as
 `skilltree-web`. The proxy needs its own site block pointing at
 `skilltree-web:80`; that configuration belongs to the other application.
 
+## Captcha
+
+A super administrator enters Google reCAPTCHA v2 keys under Admin, Settings.
+If wrong or revoked keys keep everyone out, add `CAPTCHA_DISABLED=true` to
+`.env` and run `docker compose up -d`.
+
 ## Payments
 
 Buyers pay outside the platform and upload a receipt; an administrator approves

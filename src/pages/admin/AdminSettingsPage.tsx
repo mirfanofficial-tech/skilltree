@@ -18,6 +18,8 @@ import { errorMessage } from '@/services/errors';
 import type { Settings } from '@/types';
 import { paymentMethodShortLabel } from '@/utils/payment';
 import { notify } from '@/utils/toast';
+import { CaptchaSettings } from '@/components/admin/CaptchaSettings';
+import { useAuth } from '@/hooks/useAuth';
 
 const settingsSchema = z.object({
   defaultCommissionPercent: z
@@ -69,6 +71,7 @@ const emptySettings: SettingsForm = {
 
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [confirmReset, setConfirmReset] = useState(false);
 
   const settingsQuery = useQuery({
@@ -292,6 +295,8 @@ export default function AdminSettingsPage() {
           </CardFooter>
         </Card>
       </form>
+
+      {user?.isSuperAdmin && <CaptchaSettings />}
 
       <Card className="border-rose-200 dark:border-rose-900">
         <CardHeader

@@ -305,6 +305,15 @@ export interface PublicSettings {
   currency: string;
   paymentMethods: PaymentMethod[];
   refundWindowDays: number;
+  /** Set when sign-in and sign-up ask for a captcha. */
+  captchaSiteKey?: string | null;
+}
+
+export interface CaptchaConfig {
+  enabled: boolean;
+  siteKey: string;
+  hasSecret: boolean;
+  disabledByServer?: boolean;
 }
 
 export interface AuditLog {

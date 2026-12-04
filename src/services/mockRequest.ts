@@ -737,6 +737,13 @@ export async function mockRequest<T>(
     return clone({ ...db, passwords: undefined }) as T;
   }
 
+  // Demo data mode has no server to verify tokens, so the captcha stays off.
+  if (path === '/admin/captcha') {
+    if (!isSuper(currentUser(db))) fail('Super administrator access required.', 403);
+    if (method === 'PUT') fail('Captcha can only be set up against the real server.', 422);
+    return { enabled: false, siteKey: '', hasSecret: false } as T;
+  }
+
   // ---------- KYC ----------
   const ownStatus = (row?: KycDetail) => ({
     status: row?.status ?? 'not_submitted',

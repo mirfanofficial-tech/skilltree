@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from starlette.datastructures import UploadFile
 
-from app.api.deps import get_current_user, require_admin
+from app.api.deps import get_current_user, require_admin, require_captcha
 from app.core.config import settings
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.core.payments import (
@@ -74,6 +74,7 @@ from app.schemas.orders import OrderCreateIn
 from app.services import (
     audit_service,
     auth_service,
+    captcha_service,
     catalog_service,
     commission_service,
     order_service,
@@ -640,7 +641,7 @@ async def audit(
 # ---------------------------------------------------------------------------
 
 
-@router.post("/auth/register", status_code=status.HTTP_201_CREATED)
+@router.post("/auth/register", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_captcha)])
 async def register(body: dict[str, Any], request: Request, db: AsyncSession = Depends(get_db)):
     full_name = str(body.get("name") or body.get("full_name") or "").strip()
     email = str(body.get("email") or "").strip()
@@ -662,7 +663,7 @@ async def register(body: dict[str, Any], request: Request, db: AsyncSession = De
     return {"user": await frontend_user(db, user), "tokens": tokens_out(tokens)}
 
 
-@router.post("/auth/login")
+@router.post("/auth/login", dependencies=[Depends(require_captcha)])
 async def login(body: dict[str, Any], request: Request, db: AsyncSession = Depends(get_db)):
     data = LoginIn(email=str(body.get("email") or ""), password=str(body.get("password") or ""))
     tokens = await auth_service.authenticate(db, data, client_ip(request))
@@ -846,6 +847,7 @@ async def public_settings(db: AsyncSession = Depends(get_db)):
         "currency": data["currency"],
         "paymentMethods": [item for item in data["paymentMethods"] if item["enabled"]],
         "refundWindowDays": data["refundWindowDays"],
+        "captchaSiteKey": await captcha_service.active_site_key(db),
     }
 
 

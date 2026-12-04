@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
 import { FormField, Input } from '@/components/ui/FormField';
 import { InfoNote } from '@/components/ui/Misc';
+import { useCaptcha } from '@/components/Recaptcha';
 import { useAuth } from '@/hooks/useAuth';
 import { errorMessage } from '@/services/errors';
 import { getRefCookie } from '@/utils/referral';
@@ -30,26 +32,43 @@ export default function RegisterPage() {
   const { register: registerUser } = useAuth();
   const navigate = useNavigate();
   const refCode = getRefCookie();
+  const captcha = useCaptcha();
 
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
   });
 
+  // Drop an earlier "please complete the captcha" message once it has been done.
+  useEffect(() => {
+    if (captcha.token) clearErrors('root');
+  }, [captcha.token, clearErrors]);
+
   const onSubmit = async (values: RegisterValues) => {
+    if (captcha.missing) {
+      setError('root', { message: 'Please complete the captcha.' });
+      return;
+    }
     try {
-      await registerUser({ name: values.name, email: values.email, password: values.password });
+      await registerUser({
+        name: values.name,
+        email: values.email,
+        password: values.password,
+        captchaToken: captcha.token || undefined,
+      });
       notify.success('Your account is ready. Welcome to SkillTree!');
       navigate('/dashboard', { replace: true });
     } catch (error) {
       const message = errorMessage(error);
       setError('root', { message });
       notify.error(message);
+      captcha.reset();
     }
   };
 
@@ -92,6 +111,8 @@ export default function RegisterPage() {
             <FormField label="Confirm password" htmlFor="register-confirm" required error={errors.confirmPassword?.message}>
               <Input id="register-confirm" type="password" autoComplete="new-password" placeholder="Repeat your password" {...register('confirmPassword')} />
             </FormField>
+
+            {captcha.widget}
 
             {errors.root?.message && (
               <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">

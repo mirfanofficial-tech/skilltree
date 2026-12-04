@@ -8,8 +8,8 @@ interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<User>;
-  register: (payload: { name: string; email: string; password: string }) => Promise<User>;
+  login: (email: string, password: string, captchaToken?: string) => Promise<User>;
+  register: (payload: { name: string; email: string; password: string; captchaToken?: string }) => Promise<User>;
   logout: () => void;
   refreshUser: () => Promise<void>;
   setUser: (user: User | null) => void;
@@ -61,12 +61,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (email: string, password: string) => completeAuth(await authService.login(email, password)),
+    async (email: string, password: string, captchaToken?: string) =>
+      completeAuth(await authService.login(email, password, captchaToken)),
     [completeAuth],
   );
 
   const register = useCallback(
-    async (payload: { name: string; email: string; password: string }) =>
+    async (payload: { name: string; email: string; password: string; captchaToken?: string }) =>
       completeAuth(await authService.register(payload)),
     [completeAuth],
   );

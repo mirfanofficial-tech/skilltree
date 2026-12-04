@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     LOGIN_RATE_WINDOW_MINUTES: int = 15
     LOGIN_LOCK_MINUTES: int = 30
 
+    # Emergency switch: set true if wrong reCAPTCHA keys keep everyone out.
+    CAPTCHA_DISABLED: bool = False
+
     WEBHOOK_SECRET: str = "dev-only-webhook-secret"
     ENCRYPTION_KEY: str = ""
 
