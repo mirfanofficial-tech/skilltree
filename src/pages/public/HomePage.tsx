@@ -10,7 +10,6 @@ import {
   GraduationCap,
   PlayCircle,
   Sparkles,
-  Target,
 } from 'lucide-react';
 import { PulseBadge } from '@/components/animation/PulseBadge';
 import { Reveal } from '@/components/animation/Reveal';
@@ -26,6 +25,7 @@ import { CourseThumb } from '@/components/ui/CourseThumb';
 import { BlogSection } from '@/components/home/BlogSection';
 import { ReviewsSection } from '@/components/home/ReviewsSection';
 import { StatsSection } from '@/components/home/StatsSection';
+import { HowItWorks } from '@/components/home/HowItWorks';
 import { TeamSection } from '@/components/home/TeamSection';
 import { WhyChooseUsSection } from '@/components/home/WhyChooseUsSection';
 import { StartPopup } from '@/components/home/StartPopup';
@@ -319,70 +319,7 @@ export default function HomePage() {
       </SectionReveal>
 
       {/* ---------- How it works ---------- */}
-      <SectionReveal
-        index={3}
-        id="how-it-works"
-        className="container-page scroll-mt-28 py-4"
-        aria-labelledby="how-heading"
-      >
-        <div className="relative overflow-hidden rounded-[2.5rem] bg-brand-950 px-6 py-16 text-white sm:px-10 lg:px-14">
-          <div className="dot-grid pointer-events-none absolute -right-10 -top-10 h-72 w-72 text-white/[0.07]" aria-hidden="true" />
-          <div
-            className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-brand-500/30 blur-[90px]"
-            aria-hidden="true"
-          />
-          <Reveal className="relative mx-auto max-w-2xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-accent-300">
-              How it works
-            </span>
-            <h2 id="how-heading" className="mt-4 font-display text-[2rem] font-semibold leading-[1.05] tracking-tight sm:text-[2.6rem]">
-              Three steps, no hidden levels
-            </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-ink-300">
-              A simple path from your first lesson to sharing a package with someone else.
-            </p>
-          </Reveal>
-
-          <Stagger className="relative mt-12 grid gap-4 md:grid-cols-3">
-            {[
-              {
-                icon: Target,
-                title: 'Pick your package',
-                text: 'Compare what is included, the price and the commission rate. Choose the bundle that matches what you want to learn.',
-              },
-              {
-                icon: PlayCircle,
-                title: 'Learn by doing',
-                text: 'Watch the lessons, try the free previews and build along. Everything you unlock stays in your student dashboard.',
-              },
-              {
-                icon: CircleDollarSign,
-                title: 'Share what helped',
-                text: 'Use your referral link to share a package. You earn one-level commission on actual package sales — never on recruitment.',
-              },
-            ].map((step, index) => (
-              <StaggerItem as="li" key={step.title} className="h-full">
-                <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-white/[0.04] p-6 transition-colors duration-300 hover:border-accent-300/40 hover:bg-white/[0.07]">
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-300/10 text-accent-300 ring-1 ring-accent-300/20">
-                      <step.icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="font-display text-4xl font-semibold leading-none text-white/10">0{index + 1}</span>
-                  </div>
-                  <h3 className="mt-6 font-display text-lg font-semibold tracking-tight text-white">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-300">{step.text}</p>
-                </div>
-              </StaggerItem>
-            ))}
-          </Stagger>
-
-          <div className="relative mx-auto mt-8 max-w-3xl rounded-2xl border border-accent-300/25 bg-accent-300/10 px-5 py-4 text-sm leading-relaxed text-accent-50">
-            <strong className="font-semibold text-accent-200">One level, always.</strong> Affiliate commission is paid
-            only on package purchases made through your referral link. Inviting people to join does not pay a commission,
-            and there are no downstream tiers.
-          </div>
-        </div>
-      </SectionReveal>
+      <HowItWorks />
 
       {/* ---------- Popular courses ---------- */}
       <SectionReveal
