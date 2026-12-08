@@ -36,6 +36,7 @@ export const adminService = {
   course: (id: string) => api.get<Course>(`/admin/courses/${id}`),
   createCourse: (payload: CourseInput) => api.post<Course>('/admin/courses', payload),
   updateCourse: (id: string, payload: CourseInput) => api.put<Course>(`/admin/courses/${id}`, payload),
+  saveLessons: (id: string, lessons: CourseInput['lessons']) => api.put<Course>(`/admin/courses/${id}`, { lessons }),
   setCourseStatus: (id: string, status: Course['status']) =>
     api.patch<Course>(`/admin/courses/${id}/status`, { status }),
   reorderLessons: (courseId: string, ids: string[]) =>

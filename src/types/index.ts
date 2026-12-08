@@ -379,8 +379,11 @@ export interface CourseInput {
   instructor: string;
   status: CourseStatus;
   sortOrder: number;
-  lessons: Array<Omit<Lesson, 'id' | 'courseId'>>;
+  lessons: LessonDraft[];
 }
+
+/** A lesson as edited; the id keeps students' progress attached to it. */
+export type LessonDraft = Omit<Lesson, 'id' | 'courseId'> & { id?: string };
 
 /** Marketing content managed from the admin panel. */
 interface ContentItem {

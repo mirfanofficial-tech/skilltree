@@ -1008,7 +1008,8 @@ export async function mockRequest<T>(
   if (adminCourse && method === 'PUT') {
     const course = db.courses.find((item) => item.id === adminCourse[1]);
     if (!course) fail('Course not found.', 404);
-    const input = body!;
+    // Saving lessons alone sends no course fields; those stay as they are.
+    const input = { ...course, ...body! };
     Object.assign(course, {
       title: input.title,
       slug: input.slug,

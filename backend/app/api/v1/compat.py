@@ -304,7 +304,7 @@ def lesson_out(lesson: Lesson, course_id: UUID, *, private: bool, request: Reque
         "id": str(lesson.id),
         "courseId": str(course_id),
         "title": lesson.title,
-        "description": "",
+        "description": lesson.description,
         "videoUrl": video or "",
         "durationSeconds": int(lesson.duration_sec or 0),
         "isFree": bool(lesson.is_preview),
@@ -1630,9 +1630,13 @@ def course_input(body: dict[str, Any], *, partial: bool = False) -> dict[str, An
 
 
 def lesson_input(item: dict[str, Any], position: int) -> dict[str, Any]:
+    title = str(item.get("title") or "").strip()
+    if not title:
+        raise ValidationError("Every lesson needs a title.")
     return {
-        "title": str(item.get("title") or ""),
-        "video_url": str(item.get("videoUrl") or "") or None,
+        "title": title[:180],
+        "description": str(item.get("description") or "").strip()[:4000],
+        "video_url": str(item.get("videoUrl") or "")[:500] or None,
         "duration_sec": int(item.get("durationSeconds") or 0),
         "position": int(item.get("sortOrder") or position),
         "is_preview": bool(item.get("isFree")),
@@ -1653,6 +1657,9 @@ async def sync_lessons(db: AsyncSession, course: Course, items: list[dict[str, A
             match = Lesson(course_id=course.id, **data)
             db.add(match)
         else:
+            # Editors receive a temporary signed link for private files; keep the stored one.
+            if "/api/v1/files/" in (data["video_url"] or ""):
+                data["video_url"] = match.video_url
             for key, value in data.items():
                 setattr(match, key, value)
         keep.add(match.id)
