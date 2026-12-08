@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { Checkbox, FormField, Input, Textarea } from '@/components/ui/FormField';
 import { Modal } from '@/components/ui/Modal';
+import { VideoPlayer } from '@/components/VideoPlayer';
 import type { LessonDraft } from '@/types';
 import { formatDuration } from '@/utils/format';
 import { getEmbedUrl, isPlayableVideo } from '@/utils/video';
@@ -15,22 +16,9 @@ type Row = LessonDraft & { key: string; position: number };
 type Form = { title: string; description: string; videoUrl: string; minutes: string; isFree: boolean };
 
 function LessonVideo({ lesson }: { lesson: LessonDraft }) {
-  const frame = 'aspect-video w-full rounded-xl bg-black';
-  const embed = getEmbedUrl(lesson.videoUrl);
   if (!lesson.videoUrl) return <p className="text-sm text-slate-500 dark:text-slate-400">No video added yet.</p>;
-  if (embed) {
-    return (
-      <iframe
-        src={embed}
-        title={lesson.title}
-        className={frame}
-        allow="encrypted-media; picture-in-picture"
-        allowFullScreen
-      />
-    );
-  }
-  if (isPlayableVideo(lesson.videoUrl)) {
-    return <video src={lesson.videoUrl} controls preload="metadata" className={frame} aria-label={lesson.title} />;
+  if (getEmbedUrl(lesson.videoUrl) || isPlayableVideo(lesson.videoUrl)) {
+    return <VideoPlayer url={lesson.videoUrl} title={lesson.title} className="rounded-xl" />;
   }
   return <p className="break-all text-sm">{lesson.videoUrl}</p>;
 }

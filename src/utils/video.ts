@@ -23,3 +23,12 @@ export function getVideoThumbnail(url: string): string | null {
 export function isPlayableVideo(url: string): boolean {
   return /^(https?:\/\/|\/|blob:|data:video\/)/i.test(url.trim()) && !getEmbedUrl(url);
 }
+
+/** Seconds as m:ss, or h:mm:ss for long videos. */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}

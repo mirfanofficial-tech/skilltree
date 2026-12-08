@@ -14,6 +14,7 @@ import { Stagger, StaggerItem } from '@/components/animation/Stagger';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { VideoPlayer } from '@/components/VideoPlayer';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { InfoNote, PageHeader, ProgressBar } from '@/components/ui/Misc';
 import { EmptyState, ErrorState, PageLoading } from '@/components/ui/States';
@@ -136,8 +137,8 @@ export default function CoursePlayerPage() {
   }
 
   const course = courseQuery.data;
-  const embedUrl = activeLesson ? getEmbedUrl(activeLesson.videoUrl) : null;
-  const playableUrl = activeLesson && isPlayableVideo(activeLesson.videoUrl) ? activeLesson.videoUrl : null;
+  const videoUrl = activeLesson?.videoUrl ?? '';
+  const hasVideo = Boolean(getEmbedUrl(videoUrl)) || isPlayableVideo(videoUrl);
 
   return (
     <div className="space-y-6">
@@ -181,22 +182,8 @@ export default function CoursePlayerPage() {
             />
           ) : (
             <Card className="overflow-hidden">
-              {embedUrl ? (
-                <iframe
-                  src={`${embedUrl}?rel=0`}
-                  title={activeLesson?.title || 'Lesson video'}
-                  className="aspect-video w-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              ) : playableUrl ? (
-                <video
-                  src={playableUrl}
-                  controls
-                  preload="metadata"
-                  aria-label={activeLesson?.title || 'Lesson video'}
-                  className="aspect-video w-full bg-black"
-                />
+              {activeLesson && hasVideo ? (
+                <VideoPlayer url={activeLesson.videoUrl} title={activeLesson.title || 'Lesson video'} />
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center gap-2 bg-slate-950 text-slate-300">
                   <VideoOff className="h-9 w-9" aria-hidden="true" />

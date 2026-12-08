@@ -9,6 +9,7 @@ import { buttonClasses } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardBody } from '@/components/ui/Card';
 import { CourseThumb } from '@/components/ui/CourseThumb';
+import { VideoPlayer } from '@/components/VideoPlayer';
 import { InfoNote } from '@/components/ui/Misc';
 import { CardSkeleton, EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { catalogService } from '@/services/catalogService';
@@ -19,27 +20,12 @@ import { getEmbedUrl, isPlayableVideo } from '@/utils/video';
 
 /** Inline player for free preview lessons only; full access requires enrollment. */
 function PreviewPlayer({ lesson }: { lesson: Lesson }) {
-  const embedUrl = getEmbedUrl(lesson.videoUrl);
-  if (embedUrl) {
+  if (getEmbedUrl(lesson.videoUrl) || isPlayableVideo(lesson.videoUrl)) {
     return (
-      <iframe
-        src={embedUrl}
+      <VideoPlayer
+        url={lesson.videoUrl}
         title={`Free preview: ${lesson.title}`}
-        className="aspect-video w-full rounded-xl border border-ink-200/70 bg-black dark:border-ink-800"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-        loading="lazy"
-      />
-    );
-  }
-  if (isPlayableVideo(lesson.videoUrl)) {
-    return (
-      <video
-        src={lesson.videoUrl}
-        controls
-        preload="metadata"
-        className="aspect-video w-full rounded-xl bg-black"
-        aria-label={`Free preview: ${lesson.title}`}
+        className="rounded-xl border border-ink-200/70 dark:border-ink-800"
       />
     );
   }
