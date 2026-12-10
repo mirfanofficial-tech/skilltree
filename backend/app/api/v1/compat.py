@@ -51,6 +51,8 @@ from app.models.order import Order, OrderStatus
 from app.models.package import Package, PackageCourse
 from app.models.payment import Payment, PaymentStatus
 from app.models.payout import PayoutRequest, PayoutStatus
+from app.models.product import Product
+from app.models.product_order import ProductOrder
 from app.models.rank import RankTier
 from app.models.referral_click import ReferralClick
 from app.models.user import User, UserRole
@@ -555,6 +557,35 @@ async def referral_rows(db: AsyncSession, affiliate_id: UUID) -> list[dict[str, 
     return output
 
 
+async def product_referral_rows(db: AsyncSession, affiliate: Affiliate) -> list[dict[str, Any]]:
+    """Product commissions in the same shape, for the dashboard. Only the customer's name is shared."""
+    rows = (
+        await db.execute(
+            select(Commission, ProductOrder)
+            .join(ProductOrder, ProductOrder.id == Commission.product_order_id)
+            .where(Commission.affiliate_id == affiliate.id)
+        )
+    ).all()
+    return [
+        {
+            "id": str(commission.id),
+            "affiliateId": str(commission.affiliate_id),
+            "orderId": order.number,
+            "code": affiliate.referral_code,
+            "buyerName": order.customer_name,
+            "buyerEmail": "",
+            "date": iso(commission.created_at),
+            "packageName": f"{order.product_name} × {order.quantity}",
+            "orderAmount": money(order.unit_price * order.quantity),
+            "commission": money(commission.amount),
+            "status": commission_status(commission.status),
+            "currency": order.currency,
+            "paymentMethod": order.payment_method,
+        }
+        for commission, order in rows
+    ]
+
+
 def frontend_payout(payout: PayoutRequest, request: Request) -> dict[str, Any]:
     details = payout_service.account_details(payout)
     if isinstance(details, dict):
@@ -735,9 +766,12 @@ async def referral_click(body: dict[str, Any], request: Request, db: AsyncSessio
     )
     if affiliate is None:
         raise NotFoundError("Referral code not found or inactive.")
+    slug = str(body.get("productSlug") or "")[:200]
+    product_id = await db.scalar(select(Product.id).where(Product.slug == slug)) if slug else None
     db.add(
         ReferralClick(
             affiliate_id=affiliate.id,
+            product_id=product_id,
             ip_hash=hashlib.sha256((client_ip(request) or "").encode()).hexdigest()
             if client_ip(request)
             else None,
@@ -1193,7 +1227,11 @@ async def affiliate_dashboard(
     )
     if affiliate_with_user is None:
         raise NotFoundError("Affiliate profile not found.")
-    referrals = await referral_rows(db, affiliate_with_user.id)
+    referrals = sorted(
+        await referral_rows(db, affiliate_with_user.id) + await product_referral_rows(db, affiliate_with_user),
+        key=lambda row: row["date"],
+        reverse=True,
+    )
     profile = await frontend_affiliate(db, affiliate_with_user)
 
     clicks = profile["clicks"]
@@ -1244,20 +1282,21 @@ async def leaderboard_rows(
     days: int | None = None,
 ) -> list[dict[str, Any]]:
     """Top 20 active affiliates by paid referred sales, optionally in a recent period."""
-    sales = func.sum(Order.amount)
+    rows_sold = rank_service.sales_rows()
+    sales = func.sum(rows_sold.c.amount)
     query = (
         select(Affiliate.user_id, User.full_name, User.avatar_url, RankTier.name, sales)
         .join(User, User.id == Affiliate.user_id)
-        .join(Order, Order.affiliate_id == Affiliate.id)
+        .join(rows_sold, rows_sold.c.affiliate_id == Affiliate.id)
         .outerjoin(RankTier, RankTier.id == Affiliate.rank_id)
-        .where(Affiliate.status == AffiliateStatus.ACTIVE, Order.status == OrderStatus.PAID)
+        .where(Affiliate.status == AffiliateStatus.ACTIVE)
         .group_by(Affiliate.id, Affiliate.user_id, User.full_name, User.avatar_url, RankTier.name)
         .having(sales > 0)
         .order_by(sales.desc(), Affiliate.id)
         .limit(20)
     )
     if days is not None:
-        query = query.where(Order.paid_at >= datetime.now(UTC) - timedelta(days=days))
+        query = query.where(rows_sold.c.at >= datetime.now(UTC) - timedelta(days=days))
     rows = (await db.execute(query)).all()
     return [
         {
@@ -1440,6 +1479,16 @@ async def admin_dashboard(
 
     return {
         "revenue": money(revenue),
+        "productSales": money(
+            await db.scalar(
+                select(func.coalesce(func.sum(ProductOrder.unit_price * ProductOrder.quantity), 0)).where(
+                    ProductOrder.status.in_(rank_service.COUNTED_PRODUCT_STATUSES)
+                )
+            )
+        ),
+        "pendingProductOrders": int(
+            await db.scalar(select(func.count(ProductOrder.id)).where(ProductOrder.status == "pending")) or 0
+        ),
         "orders": len(orders),
         "newUsers": new_users,
         "activeAffiliates": active_affiliates,

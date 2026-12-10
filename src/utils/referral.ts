@@ -31,11 +31,11 @@ export function clearRefCookie() {
  * Record the landing click in the API so affiliate click-through stats are real.
  * Attribution is still decided by the code sent when the order is placed.
  */
-export async function recordReferralClick(code: string) {
+export async function recordReferralClick(code: string, productSlug?: string) {
   const clean = code.trim().slice(0, 32);
   if (!clean) return;
   try {
-    await api.post('/referral/click', { code: clean });
+    await api.post('/referral/click', { code: clean, productSlug });
   } catch {
     // An unknown or inactive code must never break the public site experience.
   }
@@ -48,7 +48,8 @@ export function captureRefFromUrl() {
   const code = url.searchParams.get('ref');
   if (!code) return;
   setRefCookie(code);
-  void recordReferralClick(code);
+  // A product link also counts toward that product's clicks.
+  void recordReferralClick(code, url.pathname.match(/^\/shop\/([^/]+)/)?.[1]);
   url.searchParams.delete('ref');
   window.history.replaceState({}, document.title, `${url.pathname}${url.hash}`);
 }

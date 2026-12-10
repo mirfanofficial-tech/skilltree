@@ -58,7 +58,7 @@ export default function AffiliateDashboardPage() {
       header: 'Date',
       cell: (row) => <span className="whitespace-nowrap">{formatDate(row.date)}</span>,
     },
-    { key: 'package', header: 'Package', cell: (row) => row.packageName },
+    { key: 'package', header: 'Item', cell: (row) => row.packageName },
     {
       key: 'amount',
       header: 'Order amount',
@@ -89,7 +89,7 @@ export default function AffiliateDashboardPage() {
         <PageHeader
           eyebrow="Affiliate program"
           title="Affiliate dashboard"
-          description="Track the traffic you send, the packages your referrals buy and the commissions you earn."
+          description="Track the traffic you send, the packages and products people buy and the commissions you earn."
           actions={
             <>
               <Link to="/affiliate/referrals">
@@ -111,7 +111,7 @@ export default function AffiliateDashboardPage() {
       <InfoNote tone="info">
         <p className="flex items-start gap-2 font-medium">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          Commission is earned only on actual package sales to your referrals. No recruitment rewards.
+          Commission is earned only on actual package and product sales. No recruitment rewards.
         </p>
       </InfoNote>
 

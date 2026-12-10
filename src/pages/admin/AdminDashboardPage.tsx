@@ -14,11 +14,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { DollarSign, ShoppingBag, UserPlus, Users } from 'lucide-react';
+import { DollarSign, ShoppingBag, Truck, UserPlus, Users, Wallet } from 'lucide-react';
 import type { AdminDashboard } from '@/types';
 import { adminService } from '@/services/adminService';
 import { SectionReveal } from '@/components/animation/SectionReveal';
 import { Stagger, StaggerItem } from '@/components/animation/Stagger';
+import { useCurrency } from '@/hooks/useCurrency';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { DataTable, type Column } from '@/components/ui/DataTable';
@@ -41,6 +42,7 @@ const statusColors = ['#f59e0b', '#0ea5e9', '#10b981', '#f43f5e', '#8b5cf6'];
 
 export default function AdminDashboardPage() {
   const reduced = useReducedMotion();
+  const currency = useCurrency();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin', 'dashboard'],
     queryFn: () => adminService.dashboard(),
@@ -61,7 +63,7 @@ export default function AdminDashboardPage() {
     {
       key: 'revenue',
       header: 'Revenue',
-      cell: (row) => <span className="font-semibold">{formatCurrency(row.revenue)}</span>,
+      cell: (row) => <span className="font-semibold">{formatCurrency(row.revenue, currency)}</span>,
     },
   ];
 
@@ -80,7 +82,7 @@ export default function AdminDashboardPage() {
     {
       key: 'earnings',
       header: 'Earnings',
-      cell: (row) => <span className="font-semibold">{formatCurrency(row.earnings)}</span>,
+      cell: (row) => <span className="font-semibold">{formatCurrency(row.earnings, currency)}</span>,
     },
   ];
 
@@ -125,11 +127,11 @@ export default function AdminDashboardPage() {
       ) : (
         <>
           <SectionReveal index={0} aria-label="Key metrics">
-            <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" stagger={0.04}>
+            <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" stagger={0.04}>
               <StaggerItem y={12}>
                 <StatCard
-                  label="Revenue"
-                  value={formatCurrency(data.revenue)}
+                  label="Package revenue"
+                  value={formatCurrency(data.revenue, currency)}
                   subtext="Paid and approved orders"
                   tone="emerald"
                   icon={<DollarSign className="h-5 w-5" aria-hidden="true" />}
@@ -137,7 +139,25 @@ export default function AdminDashboardPage() {
               </StaggerItem>
               <StaggerItem y={12}>
                 <StatCard
-                  label="Orders"
+                  label="Product sales"
+                  value={formatCurrency(data.productSales, currency)}
+                  subtext="Confirmed, without delivery charges"
+                  tone="emerald"
+                  icon={<Wallet className="h-5 w-5" aria-hidden="true" />}
+                />
+              </StaggerItem>
+              <StaggerItem y={12}>
+                <StatCard
+                  label="Product orders to check"
+                  value={data.pendingProductOrders}
+                  subtext="Waiting for payment check"
+                  tone="amber"
+                  icon={<Truck className="h-5 w-5" aria-hidden="true" />}
+                />
+              </StaggerItem>
+              <StaggerItem y={12}>
+                <StatCard
+                  label="Package orders"
                   value={data.orders}
                   subtext="All orders placed"
                   tone="brand"

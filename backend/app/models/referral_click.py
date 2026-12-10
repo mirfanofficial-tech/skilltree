@@ -18,6 +18,10 @@ class ReferralClick(UUIDMixin, TimestampMixin, Base):
     affiliate_id: Mapped[UUID] = mapped_column(
         ForeignKey("affiliates.id", ondelete="CASCADE"), index=True, nullable=False
     )
+    # Set when the shared link pointed at a product.
+    product_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("products.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(500), nullable=True)
 

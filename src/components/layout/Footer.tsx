@@ -11,6 +11,8 @@ const groups = [
     title: 'Explore',
     links: [
       { to: '/packages', label: 'All packages' },
+      { to: '/shop', label: 'Shop' },
+      { to: '/track-order', label: 'Track your order' },
       { to: '/#popular-courses', label: 'Popular courses' },
       { to: '/about', label: 'About us' },
       { to: '/reviews', label: 'Reviews' },

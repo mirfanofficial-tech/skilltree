@@ -335,6 +335,8 @@ export interface Paginated<T> {
 
 export interface AdminDashboard {
   revenue: number;
+  productSales: number;
+  pendingProductOrders: number;
   orders: number;
   newUsers: number;
   activeAffiliates: number;
@@ -430,3 +432,177 @@ export interface ContentMap {
 }
 
 export type ContentKind = keyof ContentMap;
+
+export interface ProductImage {
+  key: string;
+  url: string;
+}
+
+/** A product as any visitor sees it; commission is only sent to administrators. */
+export interface Product {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  description: string;
+  returnPolicy: string;
+  price: number;
+  deliveryFee: number;
+  stock: number;
+  images: ProductImage[];
+  createdAt: string;
+}
+
+export interface AdminProduct extends Product {
+  commissionType: 'percent' | 'fixed';
+  commissionValue: number;
+  isActive: boolean;
+}
+
+export type ShopOrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'shipped'
+  | 'delivered'
+  | 'rejected'
+  | 'cancelled'
+  | 'returned';
+
+/** What the customer sees when tracking. */
+export interface TrackedOrder {
+  number: string;
+  status: ShopOrderStatus;
+  statusNote: string;
+  productName: string;
+  quantity: number;
+  deliveryFee: number;
+  total: number;
+  currency: string;
+  city: string;
+  courier: string;
+  trackingNumber: string;
+  createdAt: string;
+  confirmedAt?: string;
+  shippedAt?: string;
+  deliveredAt?: string;
+  closedAt?: string;
+}
+
+export interface ShopOrder extends TrackedOrder {
+  id: string;
+  unitPrice: number;
+  customerName: string;
+  phone: string;
+  email: string;
+  address: string;
+  note: string;
+  paymentMethod: string;
+  paymentReference: string;
+  affiliate: { name: string; code: string } | null;
+  commissionAmount: number;
+  /** Things to check before accepting the money. */
+  warnings: string[];
+}
+
+export interface ShopReportGroup {
+  id: string;
+  name: string;
+  orders: number;
+  units: number;
+  sales: number;
+  commission: number;
+  shipped: number;
+  returned: number;
+  returnRate: number;
+}
+
+export interface ShopReport {
+  currency: string;
+  summary: Omit<ShopReportGroup, 'id' | 'name'> & {
+    delivery: number;
+    statuses: Partial<Record<ShopOrderStatus, number>>;
+  };
+  products: ShopReportGroup[];
+  affiliates: Array<ShopReportGroup & { code: string }>;
+  owed: Array<{ id: string; name: string; code: string; pending: number; approved: number }>;
+}
+
+export interface ShopOrderPage {
+  items: ShopOrder[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Partial<Record<ShopOrderStatus, number>>;
+}
+
+export interface ShopOrderInput {
+  productId: string;
+  quantity: number;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  city: string;
+  note: string;
+  paymentMethod: string;
+  paymentReference: string;
+  receipt: string;
+  affiliateCode?: string | null;
+  captchaToken?: string;
+}
+
+export interface ShopOrderAction {
+  action: 'confirm' | 'reject' | 'ship' | 'deliver' | 'cancel' | 'return';
+  note?: string;
+  courier?: string;
+  trackingNumber?: string;
+  restock?: boolean;
+}
+
+export interface AffiliateProduct extends Product {
+  commissionPerUnit: number;
+  commissionLabel: string;
+  clicks: number;
+  orders: number;
+  units: number;
+  earned: number;
+}
+
+/** A product order credited to the affiliate; only the customer's name and city are shared. */
+export interface AffiliateSale {
+  id: string;
+  number: string;
+  status: ShopOrderStatus;
+  reason: string;
+  productName: string;
+  quantity: number;
+  amount: number;
+  currency: string;
+  customerName: string;
+  city: string;
+  commission: number;
+  commissionStatus: 'waiting' | 'none' | 'pending' | 'approved' | 'paid' | 'reversed';
+  approvesAfter?: string | null;
+  createdAt: string;
+  confirmedAt?: string;
+  shippedAt?: string;
+  deliveredAt?: string;
+  closedAt?: string;
+}
+
+export interface AffiliateShop {
+  code: string;
+  summary: {
+    clicks: number;
+    orders: number;
+    conversionRate: number;
+    pending: number;
+    approved: number;
+    paid: number;
+    reversed: number;
+  };
+  products: AffiliateProduct[];
+  sales: AffiliateSale[];
+}
+
+export type ProductInput = Omit<AdminProduct, 'id' | 'slug' | 'createdAt' | 'images'> & { images: string[] };

@@ -1,4 +1,4 @@
-import type { AffiliateDashboard, AffiliateProfile, Leaderboard, Paginated, Payout, Referral } from '@/types';
+import type { AffiliateDashboard, AffiliateProfile, AffiliateShop, Leaderboard, Paginated, Payout, Referral } from '@/types';
 import { api } from './apiClient';
 
 export interface PayoutRequest {
@@ -10,6 +10,8 @@ export interface PayoutRequest {
 export const affiliateService = {
   me: () => api.get<AffiliateProfile | null>('/affiliate/me'),
   dashboard: () => api.get<AffiliateDashboard>('/affiliate/dashboard'),
+  /** Products to sell, with clicks, sales and earnings for the last `days` (0 for all time). */
+  shop: (days: number) => api.get<AffiliateShop>('/affiliate/shop', { days }),
   leaderboard: () => api.get<Leaderboard>('/affiliate/leaderboard'),
   referrals: (params?: Record<string, string | number | boolean | undefined>) =>
     api.get<Paginated<Referral>>('/affiliate/referrals', params),

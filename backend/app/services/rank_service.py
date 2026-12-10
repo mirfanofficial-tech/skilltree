@@ -11,12 +11,28 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.affiliate import Affiliate
 from app.models.order import Order, OrderStatus
+from app.models.product_order import ProductOrder
 from app.models.rank import RankTier
+
+# A product order counts as a sale from payment confirmation until it is cancelled or returned.
+COUNTED_PRODUCT_STATUSES = ("confirmed", "shipped", "delivered")
+
+
+def sales_rows():
+    """Every referred sale, package or product: affiliate_id, amount and when it counted."""
+    packages = select(
+        Order.affiliate_id.label("affiliate_id"), Order.amount.label("amount"), Order.paid_at.label("at")
+    ).where(Order.status == OrderStatus.PAID, Order.affiliate_id.is_not(None))
+    products = select(
+        ProductOrder.affiliate_id, ProductOrder.unit_price * ProductOrder.quantity, ProductOrder.confirmed_at
+    ).where(ProductOrder.status.in_(COUNTED_PRODUCT_STATUSES), ProductOrder.affiliate_id.is_not(None))
+    return union_all(packages, products).subquery()
+
 
 DEFAULT_RANKS: list[tuple[str, str, str, int]] = [
     ("Starter", "starter", "0.00", 1),
@@ -33,12 +49,10 @@ def _dec(value: Any) -> Decimal:
 
 
 async def personal_sales(db: AsyncSession, affiliate_id: UUID) -> Decimal:
-    """Sum of paid order value attributed to the affiliate."""
+    """Value of the package and product sales attributed to the affiliate, without delivery."""
+    sales = sales_rows()
     total = await db.scalar(
-        select(func.coalesce(func.sum(Order.amount), 0)).where(
-            Order.affiliate_id == affiliate_id,
-            Order.status == OrderStatus.PAID,
-        )
+        select(func.coalesce(func.sum(sales.c.amount), 0)).where(sales.c.affiliate_id == affiliate_id)
     )
     return _dec(total)
 

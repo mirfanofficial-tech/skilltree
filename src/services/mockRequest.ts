@@ -31,6 +31,9 @@ import type {
   Referral,
   Review,
   TeamMember,
+  AdminProduct,
+  ShopOrder,
+  ShopOrderStatus,
 } from '@/types';
 import { ApiError } from './errors';
 import { tokenStorage } from '@/utils/tokens';
@@ -53,6 +56,8 @@ function loadDb(): MockDatabase {
         parsed.team ??= defaults.team;
         parsed.faqs ??= defaults.faqs;
         parsed.community ??= defaults.community;
+        parsed.products ??= [];
+        parsed.shopOrders ??= [];
         parsed.kyc ??= defaults.kyc;
         parsed.adminRoles ??= defaults.adminRoles;
         parsed.staffRoles ??= defaults.staffRoles;
@@ -355,6 +360,10 @@ function adminDashboard(db: MockDatabase) {
     revenueSeries,
     topPackages: [...packageMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5),
     topAffiliates: [...affiliateMap.values()].sort((a, b) => b.earnings - a.earnings).slice(0, 5),
+    productSales: db.shopOrders
+      .filter((item) => ['confirmed', 'shipped', 'delivered'].includes(item.status))
+      .reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+    pendingProductOrders: db.shopOrders.filter((item) => item.status === 'pending').length,
     recentOrders: [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6).map(clone),
     ordersByStatus: statusOrder.map((status) => ({
       status,
@@ -466,6 +475,163 @@ export async function mockRequest<T>(
       if (!viewer?.roles.includes('admin')) fail('Course not found.', 404);
     }
     return clone(course) as T;
+  }
+
+  // ---------- Product orders ----------
+  const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '').slice(-10);
+  if (path === '/shop-orders' && method === 'POST') {
+    const product = db.products.find((item) => item.id === body?.productId && item.isActive);
+    if (!product) fail('This product is no longer on sale.', 404);
+    const quantity = Number(body?.quantity);
+    if (quantity > product.stock) fail('There is not enough stock.', 409);
+    const order = {
+      ...body,
+      id: `so_${Date.now()}`,
+      number: `ST-${Date.now().toString(36).toUpperCase()}`,
+      status: 'pending',
+      statusNote: '',
+      productName: product.name,
+      unitPrice: product.price,
+      quantity,
+      deliveryFee: product.deliveryFee,
+      total: product.price * quantity + product.deliveryFee,
+      currency: db.settings.currency,
+      customerName: String(body?.name),
+      courier: '',
+      trackingNumber: '',
+      affiliate: null,
+      commissionAmount: 0,
+      warnings: [],
+      createdAt: new Date().toISOString(),
+    } as unknown as ShopOrder & { receipt: string };
+    db.shopOrders.unshift(order);
+    saveDb(db);
+    return clone(order) as T;
+  }
+  if (path === '/shop-orders/track' && method === 'POST') {
+    const order = db.shopOrders.find(
+      (item) => item.number === String(body?.orderNumber).toUpperCase() && digits(item.phone) === digits(body?.phone),
+    );
+    if (!order) fail('No order matches that number and phone.', 404);
+    return clone(order) as T;
+  }
+  if (path === '/affiliate/shop' && method === 'GET') {
+    const code = db.affiliates.find((item) => item.userId === currentUser(db).id)?.code;
+    if (!code) fail('An active affiliate profile is required.', 403);
+    return clone({
+      code,
+      summary: { clicks: 0, orders: 0, conversionRate: 0, pending: 0, approved: 0, paid: 0, reversed: 0 },
+      products: db.products
+        .filter((item) => item.isActive)
+        .map((item) => ({
+          ...item,
+          commissionPerUnit: item.commissionType === 'percent' ? (item.price * item.commissionValue) / 100 : item.commissionValue,
+          commissionLabel: item.commissionType === 'percent' ? `${item.commissionValue}% of the price` : 'Fixed amount',
+          clicks: 0,
+          orders: 0,
+          units: 0,
+          earned: 0,
+        })),
+      sales: [],
+    }) as T;
+  }
+  if (path === '/admin/shop-reports' && method === 'GET') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const kept = db.shopOrders.filter((item) => ['confirmed', 'shipped', 'delivered'].includes(item.status));
+    const empty = { units: 0, sales: 0, commission: 0, shipped: 0, returned: 0, returnRate: 0 };
+    const statuses: Record<string, number> = {};
+    db.shopOrders.forEach((item) => (statuses[item.status] = (statuses[item.status] ?? 0) + 1));
+    return {
+      currency: db.settings.currency,
+      summary: {
+        ...empty,
+        orders: db.shopOrders.length,
+        sales: kept.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+        delivery: kept.reduce((sum, item) => sum + item.deliveryFee, 0),
+        statuses,
+      },
+      products: [],
+      affiliates: [],
+      owed: [],
+    } as T;
+  }
+  const desk = path.match(/^\/admin\/product-orders(?:\/([^/]+)(?:\/(receipt|status))?)?$/);
+  if (desk) {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const [, id, part] = desk;
+    if (!id) {
+      const words = String(params.search ?? '').toLowerCase();
+      const found = db.shopOrders.filter(
+        (item) =>
+          (!params.status || item.status === params.status) &&
+          (!words || `${item.number} ${item.customerName} ${item.phone}`.toLowerCase().includes(words)),
+      );
+      const counts: Record<string, number> = {};
+      db.shopOrders.forEach((item) => (counts[item.status] = (counts[item.status] ?? 0) + 1));
+      const page = Number(params.page ?? 1);
+      const pageSize = Number(params.pageSize ?? 20);
+      return clone({ items: found.slice((page - 1) * pageSize, page * pageSize), total: found.length, page, pageSize, counts }) as T;
+    }
+    const order = db.shopOrders.find((item) => item.id === id);
+    if (!order) fail('Order not found.', 404);
+    if (part === 'receipt') return { image: order.receipt } as T;
+    if (part === 'status') {
+      const next: Record<string, ShopOrderStatus> = { confirm: 'confirmed', reject: 'rejected', ship: 'shipped', deliver: 'delivered', cancel: 'cancelled', return: 'returned' };
+      const action = String(body?.action);
+      const now = new Date().toISOString();
+      order.status = next[action];
+      if (action === 'confirm') order.confirmedAt = now;
+      else if (action === 'ship') Object.assign(order, { shippedAt: now, courier: body?.courier, trackingNumber: body?.trackingNumber });
+      else if (action === 'deliver') order.deliveredAt = now;
+      else Object.assign(order, { closedAt: now, statusNote: body?.note });
+      addLog(db, `product_orders.${action}`, 'product_orders', id);
+      saveDb(db);
+    }
+    return clone(order) as T;
+  }
+
+  // Mock photos are kept as data URLs, which serve as both key and address.
+  if (path === '/admin/product-images' && method === 'POST') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    return { key: String(body?.image), url: String(body?.image) } as T;
+  }
+
+  const catalog = path.match(/^(\/admin)?\/products(?:\/([^/]+))?$/);
+  if (catalog) {
+    const [, adminPrefix, ref] = catalog;
+    if (adminPrefix && !currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const publicView = ({ commissionType, commissionValue, isActive, ...rest }: AdminProduct) => rest;
+    if (method === 'GET' && !adminPrefix) {
+      const active = db.products.filter((item) => item.isActive);
+      if (!ref) return clone(active.map(publicView)) as T;
+      const found = active.find((item) => item.slug === ref);
+      if (!found) fail('Product not found.', 404);
+      return clone(publicView(found)) as T;
+    }
+    if (method === 'GET') return clone(db.products) as T;
+    const index = db.products.findIndex((item) => item.id === ref);
+    if (ref && index < 0) fail('Product not found.', 404);
+    if (method === 'DELETE') {
+      db.products.splice(index, 1);
+      addLog(db, 'products.deleted', 'products', ref);
+      saveDb(db);
+      return { deleted: true } as T;
+    }
+    const images = ((body?.images ?? []) as string[]).map((key) => ({ key, url: key }));
+    const id = ref ?? `product_${Date.now()}`;
+    const base = String(body?.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'product';
+    const row = {
+      ...body,
+      id,
+      images,
+      slug: ref ? db.products[index].slug : db.products.some((item) => item.slug === base) ? `${base}-${Date.now()}` : base,
+      createdAt: ref ? db.products[index].createdAt : new Date().toISOString(),
+    } as AdminProduct;
+    if (ref) db.products[index] = row;
+    else db.products.unshift(row);
+    addLog(db, ref ? 'products.updated' : 'products.created', 'products', id);
+    saveDb(db);
+    return clone(row) as T;
   }
 
   const content = path.match(/^(\/admin)?\/(reviews|team|faqs|community)(?:\/([^/]+))?$/);

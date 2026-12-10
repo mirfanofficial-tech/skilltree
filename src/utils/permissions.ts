@@ -12,6 +12,8 @@ export const PERMISSION_SECTIONS = [
   { key: 'payouts', label: 'Payouts', manage: true },
   { key: 'kyc', label: 'KYC requests', manage: true },
   { key: 'content', label: 'Reviews, team, FAQs & community', manage: true },
+  { key: 'products', label: 'Products', manage: true },
+  { key: 'product_orders', label: 'Product orders & receipts', manage: true },
   { key: 'settings', label: 'Settings & payment accounts', manage: true },
   { key: 'audit', label: 'Audit log', manage: false },
 ] as const;
@@ -21,6 +23,9 @@ const PAGE_SECTIONS: Record<string, string> = {
   '': 'overview',
   packages: 'packages',
   courses: 'courses',
+  products: 'products',
+  'product-orders': 'product_orders',
+  'shop-reports': 'overview',
   users: 'users',
   orders: 'orders',
   affiliates: 'affiliates',

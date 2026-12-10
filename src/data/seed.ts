@@ -17,6 +17,8 @@ import type {
   AdminRole, CommunityLink, Faq, KycDetail,
   Review,
   TeamMember,
+  AdminProduct,
+  ShopOrder,
 } from '@/types';
 
 const now = Date.now();
@@ -542,6 +544,8 @@ export function seedDatabase() {
     team: structuredClone(seedTeam) as TeamMember[],
     faqs: structuredClone(seedFaqs) as Faq[],
     community: structuredClone(seedCommunity) as CommunityLink[],
+    products: [] as AdminProduct[],
+    shopOrders: [] as Array<ShopOrder & { receipt: string }>,
     kyc: [] as KycDetail[],
     adminRoles: [] as AdminRole[],
     /** Administrator id to role id; administrators without an entry are super admins. */

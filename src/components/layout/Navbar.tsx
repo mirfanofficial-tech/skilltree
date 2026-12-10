@@ -26,6 +26,7 @@ import { notify } from '@/utils/toast';
 const publicLinks = [
   { to: '/', label: 'Home', end: true },
   { to: '/packages', label: 'Packages' },
+  { to: '/shop', label: 'Shop' },
   { to: '/about', label: 'About' },
   { to: '/reviews', label: 'Reviews' },
   { to: '/blogs', label: 'Blog' },
@@ -88,7 +89,7 @@ export function Navbar() {
               end={link.end}
               className={({ isActive }) =>
                 clsx(
-                  'relative rounded-full px-3.5 py-2 text-[14px] font-medium tracking-tight transition-colors duration-200',
+                  'relative rounded-full px-2 py-2 text-[13px] xl:px-3.5 xl:text-[14px] font-medium tracking-tight transition-colors duration-200',
                   isActive
                     ? 'bg-ink-950 text-accent-200 dark:bg-accent-300 dark:text-ink-950'
                     : 'text-ink-600 hover:bg-ink-100 hover:text-ink-950 dark:text-ink-300 dark:hover:bg-ink-900 dark:hover:text-white',
@@ -183,10 +184,10 @@ export function Navbar() {
             </div>
           ) : (
             <div className="hidden items-center gap-1.5 lg:flex">
-              <Link to="/login" className={buttonClasses('ghost', 'sm')}>
+              <Link to="/login" className={buttonClasses('ghost', 'sm', 'whitespace-nowrap')}>
                 Log in
               </Link>
-              <Link to="/register" className={buttonClasses('secondary', 'sm', 'px-5')}>
+              <Link to="/register" className={buttonClasses('secondary', 'sm', 'whitespace-nowrap px-4 xl:px-5')}>
                 Get started
               </Link>
             </div>

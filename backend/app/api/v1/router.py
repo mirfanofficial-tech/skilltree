@@ -5,11 +5,15 @@ from app.api.v1 import (
     affiliate,
     auth,
     compat,
+    compat_affiliate_shop,
     compat_backups,
     compat_captcha,
     compat_content,
     compat_kyc,
+    compat_products,
     compat_roles,
+    compat_shop_orders,
+    compat_shop_reports,
     files,
     orders,
     payments,
@@ -32,3 +36,7 @@ router.include_router(compat_kyc.router)
 router.include_router(compat_roles.router)
 router.include_router(compat_backups.router)
 router.include_router(compat_captcha.router)
+router.include_router(compat_products.router)
+router.include_router(compat_shop_orders.router)
+router.include_router(compat_affiliate_shop.router)
+router.include_router(compat_shop_reports.router)

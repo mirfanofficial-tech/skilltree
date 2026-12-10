@@ -38,7 +38,8 @@ class ReferralOut(BaseModel):
 
 class CommissionOut(ORMModel):
     id: UUID
-    order_id: UUID
+    order_id: UUID | None = None
+    product_order_id: UUID | None = None
     amount: Decimal
     paid_amount: Decimal
     rate_snapshot: Decimal

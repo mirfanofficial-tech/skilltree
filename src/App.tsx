@@ -24,6 +24,10 @@ const CourseDetailPage = lazy(() => import('@/pages/public/CourseDetailPage'));
 const AboutPage = lazy(() => import('@/pages/public/AboutPage'));
 const CoursesPage = lazy(() => import('@/pages/public/CoursesPage'));
 const ReviewsPage = lazy(() => import('@/pages/public/ReviewsPage'));
+const ShopPage = lazy(() => import('@/pages/public/ShopPage'));
+const ProductPage = lazy(() => import('@/pages/public/ProductPage'));
+const OrderProductPage = lazy(() => import('@/pages/public/OrderProductPage'));
+const TrackOrderPage = lazy(() => import('@/pages/public/TrackOrderPage'));
 const BlogsPage = lazy(() => import('@/pages/public/BlogsPage'));
 const ContactPage = lazy(() => import('@/pages/public/ContactPage'));
 const TermsPage = lazy(() => import('@/pages/public/TermsPage'));
@@ -52,6 +56,7 @@ const CertificatesPage = lazy(() => import('@/pages/dashboard/CertificatesPage')
 const CertificatePage = lazy(() => import('@/pages/dashboard/CertificatePage'));
 const CommunityPage = lazy(() => import('@/pages/CommunityPage'));
 const ComingSoonPage = lazy(() => import('@/pages/ComingSoonPage'));
+const AffiliateProductsPage = lazy(() => import('@/pages/affiliate/ProductsPage'));
 const LinkGeneratorPage = lazy(() => import('@/pages/affiliate/LinkGeneratorPage'));
 const LeaderboardPage = lazy(() => import('@/pages/affiliate/LeaderboardPage'));
 const CommissionPage = lazy(() => import('@/pages/affiliate/CommissionPage'));
@@ -62,6 +67,10 @@ const ReferralsPage = lazy(() => import('@/pages/affiliate/ReferralsPage'));
 const PayoutsPage = lazy(() => import('@/pages/affiliate/PayoutsPage'));
 
 const AdminKycPage = lazy(() => import('@/pages/admin/AdminKycPage'));
+const AdminProductsPage = lazy(() => import('@/pages/admin/AdminProductsPage'));
+const AdminProductOrdersPage = lazy(() => import('@/pages/admin/AdminProductOrdersPage'));
+const AdminShopReportsPage = lazy(() => import('@/pages/admin/AdminShopReportsPage'));
+const ProductOrderPrintPage = lazy(() => import('@/pages/admin/ProductOrderPrintPage'));
 const AdminBackupsPage = lazy(() => import('@/pages/admin/AdminBackupsPage'));
 const AdminRolesPage = lazy(() => import('@/pages/admin/AdminRolesPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
@@ -131,6 +140,10 @@ function AppRoutes() {
           <Route path="courses" element={<CoursesPage />} />
           <Route path="blogs" element={<BlogsPage />} />
           <Route path="reviews" element={<ReviewsPage />} />
+          <Route path="shop" element={<ShopPage />} />
+          <Route path="shop/:slug" element={<ProductPage />} />
+          <Route path="shop/:slug/order" element={<OrderProductPage />} />
+          <Route path="track-order" element={<TrackOrderPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="terms" element={<TermsPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
@@ -194,6 +207,16 @@ function AppRoutes() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 
+        {/* Printing has no menus around it; the API checks the admin's permission. */}
+        <Route
+          path="/print/product-orders/:id"
+          element={
+            <ProtectedRoute roles={['admin']}>
+              <ProductOrderPrintPage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* Student area */}
         <Route
           path="/dashboard"
@@ -227,6 +250,7 @@ function AppRoutes() {
           }
         >
           <Route index element={<AffiliateDashboardPage />} />
+          <Route path="products" element={<AffiliateProductsPage />} />
           <Route path="referrals" element={<ReferralsPage />} />
           <Route path="payouts" element={<PayoutsPage />} />
           <Route path="links" element={<LinkGeneratorPage />} />
@@ -260,6 +284,9 @@ function AppRoutes() {
           <Route path="courses" element={<AdminCoursesPage />} />
           <Route path="courses/new" element={<CourseFormPage />} />
           <Route path="courses/:id/edit" element={<CourseFormPage />} />
+          <Route path="products" element={<AdminProductsPage />} />
+          <Route path="product-orders" element={<AdminProductOrdersPage />} />
+          <Route path="shop-reports" element={<AdminShopReportsPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />
           <Route path="affiliates" element={<AdminAffiliatesPage />} />
