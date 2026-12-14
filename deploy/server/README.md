@@ -40,6 +40,9 @@ docker compose up -d                      # restarts the API with seeding off
 Send new images as above, then run `docker compose up -d`. Database migrations
 run when the API starts.
 
+When `nginx.conf` or `docker-compose.yml` in this folder has changed, copy it to
+`~/skilltree` as well, then run `docker compose up -d --force-recreate web`.
+
 ## No background worker
 
 To keep the footprint small there is no worker or Redis here. Nothing is

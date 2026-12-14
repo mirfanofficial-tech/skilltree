@@ -2,6 +2,7 @@ import base64
 
 import pytest
 
+from app.api.v1 import compat_products
 from app.core.config import settings
 from app.models.user import UserRole
 from app.tests.conftest import auth_headers, create_user
@@ -19,7 +20,6 @@ def uploads(tmp_path, monkeypatch):
 def product(**changes):
     return {
         "name": "Wireless Earbuds",
-        "category": "Electronics",
         "price": 2500,
         "deliveryFee": 200,
         "stock": 10,
@@ -88,3 +88,78 @@ async def test_only_administrators_manage_products(client, db_session):
     assert (await client.get(f"{BASE}/admin/products", headers=student)).status_code == 403
     assert (await client.post(f"{BASE}/admin/products", json=product(), headers=student)).status_code == 403
     assert (await client.post(f"{BASE}/admin/product-images", json={"image": PNG})).status_code == 401
+
+
+async def category(client, admin, name, **changes):
+    return await client.post(f"{BASE}/admin/product-categories", json={"name": name, **changes}, headers=admin)
+
+
+async def test_categories_are_managed_and_shown_on_products(client, db_session):
+    admin = await admin_headers(db_session)
+    bags = (await category(client, admin, "Bags", sortOrder=2)).json()
+    audio = (await category(client, admin, "Audio", sortOrder=1)).json()
+    assert (await category(client, admin, "  bags ")).status_code == 409
+
+    made = (await client.post(f"{BASE}/admin/products", json=product(categoryId=bags["id"]), headers=admin)).json()
+    assert made["category"] == "Bags" and made["categoryId"] == bags["id"]
+    listed = (await client.get(f"{BASE}/admin/product-categories", headers=admin)).json()
+    assert [(item["name"], item["productCount"]) for item in listed] == [("Audio", 0), ("Bags", 1)]
+
+    url = f"{BASE}/admin/product-categories/{bags['id']}"
+    renamed = await client.put(url, json={"name": "Handbags", "sortOrder": 0}, headers=admin)
+    assert renamed.json()["productCount"] == 1
+    assert (await client.get(f"{BASE}/products")).json()[0]["category"] == "Handbags"
+    assert (await client.put(url, json={"name": audio["name"]}, headers=admin)).status_code == 409
+
+    assert (await client.delete(url, headers=admin)).status_code == 200
+    left = (await client.get(f"{BASE}/products")).json()[0]
+    assert left["category"] == "" and left["categoryId"] is None
+    gone = await client.post(f"{BASE}/admin/products", json=product(categoryId=bags["id"]), headers=admin)
+    assert gone.status_code == 422
+
+
+async def test_photos_and_videos_can_be_links(client, db_session):
+    admin = await admin_headers(db_session)
+    images = ["https://cdn.example.com/a.jpg?w=800", "https://cdn.example.com/b"]
+    videos = ["https://youtu.be/dQw4w9WgXcQ"]
+    made = await client.post(f"{BASE}/admin/products", json=product(images=images, videos=videos), headers=admin)
+    assert made.status_code == 201, made.text
+    shown = (await client.get(f"{BASE}/products")).json()[0]
+    assert [item["url"] for item in shown["images"]] == images
+    assert [item["url"] for item in shown["videos"]] == videos
+
+    for bad in (
+        product(images=["http://cdn.example.com/a.jpg"]),
+        product(images=["javascript:alert(1)"]),
+        product(images=['https://cdn.example.com/"onerror="x']),
+        product(videos=["data:video/mp4;base64,AAAA"]),
+        product(videos=["https://youtu.be/x"] * 6),
+        product(images=["https://cdn.example.com/a.jpg"] * 11),
+    ):
+        assert (await client.post(f"{BASE}/admin/products", json=bad, headers=admin)).status_code == 422
+    assert (await client.delete(f"{BASE}/admin/products/{made.json()['id']}", headers=admin)).status_code == 200
+
+
+async def test_uploaded_videos_are_checked_served_and_removed(client, db_session, uploads, monkeypatch):
+    admin = await admin_headers(db_session)
+    movie = b"\x00\x00\x00\x18ftypisom" + b"0" * 100
+    upload = f"{BASE}/admin/product-videos"
+    for bad in (b"<html></html>", b"\x00\x00\x00\x14ftypqt  " + b"0" * 20, b""):
+        assert (await client.post(upload, content=bad, headers=admin)).status_code == 422
+    assert (await client.post(upload, content=movie)).status_code == 401
+
+    video = (await client.post(upload, content=movie, headers=admin)).json()
+    assert video["key"].endswith(".mp4")
+    served = await client.get(f"{BASE}/product-videos/{video['key']}")
+    assert served.content == movie and served.headers["content-type"] == "video/mp4"
+    # Browsers ask for parts of a video when seeking.
+    part = await client.get(f"{BASE}/product-videos/{video['key']}", headers={"Range": "bytes=0-3"})
+    assert part.status_code == 206 and part.content == movie[:4]
+
+    monkeypatch.setattr(compat_products, "MAX_VIDEO_BYTES", 50)
+    assert (await client.post(upload, content=movie, headers=admin)).status_code == 422
+    assert [item.name for item in (uploads / "product-videos").iterdir()] == [video["key"]]
+
+    made = (await client.post(f"{BASE}/admin/products", json=product(videos=[video["key"]]), headers=admin)).json()
+    await client.put(f"{BASE}/admin/products/{made['id']}", json=product(), headers=admin)
+    assert not (uploads / "product-videos" / video["key"]).exists()

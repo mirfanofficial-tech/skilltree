@@ -1,9 +1,24 @@
+import { useState } from 'react';
 import clsx from 'clsx';
 import { Package } from 'lucide-react';
 
 /** A product photo, or a plain placeholder when none has been added. */
 export function ProductPhoto({ url, alt, className }: { url?: string; alt: string; className?: string }) {
-  if (url) return <img src={url} alt={alt} loading="lazy" className={clsx('object-cover', className)} />;
+  // A linked picture can vanish from the site that holds it.
+  const [broken, setBroken] = useState('');
+  if (url && broken !== url) {
+    return (
+      <img
+        src={url}
+        alt={alt}
+        loading="lazy"
+        // Some sites refuse to show their pictures when told which page is asking.
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(url)}
+        className={clsx('object-cover', className)}
+      />
+    );
+  }
   return (
     <span
       role="img"

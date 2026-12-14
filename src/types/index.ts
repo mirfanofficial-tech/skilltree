@@ -444,12 +444,15 @@ export interface Product {
   name: string;
   slug: string;
   category: string;
+  categoryId: string | null;
+  categoryOrder: number;
   description: string;
   returnPolicy: string;
   price: number;
   deliveryFee: number;
   stock: number;
   images: ProductImage[];
+  videos: ProductImage[];
   createdAt: string;
 }
 
@@ -605,4 +608,14 @@ export interface AffiliateShop {
   sales: AffiliateSale[];
 }
 
-export type ProductInput = Omit<AdminProduct, 'id' | 'slug' | 'createdAt' | 'images'> & { images: string[] };
+export interface ProductCategory {
+  id: string;
+  name: string;
+  sortOrder: number;
+  productCount: number;
+}
+
+export type ProductInput = Omit<
+  AdminProduct,
+  'id' | 'slug' | 'createdAt' | 'category' | 'categoryOrder' | 'images' | 'videos'
+> & { images: string[]; videos: string[] };

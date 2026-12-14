@@ -1,7 +1,9 @@
 /** The product catalog affiliates sell from: a table with an add/edit dialog. */
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, ImagePlus, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { ExternalLink, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { MediaEditor } from '@/components/shop/MediaEditor';
+import { ProductCategories } from '@/components/shop/ProductCategories';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { StatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -12,19 +14,20 @@ import { Checkbox, FormField, Input, Select, Textarea } from '@/components/ui/Fo
 import { PageHeader } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState } from '@/components/ui/States';
+import { Tabs } from '@/components/ui/Tabs';
 import { useCurrency } from '@/hooks/useCurrency';
 import { errorMessage } from '@/services/errors';
 import { productService } from '@/services/productService';
 import type { AdminProduct, ProductImage, ProductInput } from '@/types';
 import { formatCurrency } from '@/utils/format';
-import { resizePhoto } from '@/utils/image';
 import { notify } from '@/utils/toast';
 
-const MAX_PHOTOS = 5;
+const MAX_PHOTOS = 10;
+const MAX_VIDEOS = 5;
 
 type Draft = {
   name: string;
-  category: string;
+  categoryId: string;
   description: string;
   returnPolicy: string;
   price: string;
@@ -33,12 +36,13 @@ type Draft = {
   commissionType: 'percent' | 'fixed';
   commissionValue: string;
   images: ProductImage[];
+  videos: ProductImage[];
   isActive: boolean;
 };
 
 const toDraft = (item: AdminProduct | null): Draft => ({
   name: item?.name ?? '',
-  category: item?.category ?? '',
+  categoryId: item?.categoryId ?? '',
   description: item?.description ?? '',
   returnPolicy: item?.returnPolicy ?? '',
   price: item ? String(item.price) : '',
@@ -47,6 +51,7 @@ const toDraft = (item: AdminProduct | null): Draft => ({
   commissionType: item?.commissionType ?? 'percent',
   commissionValue: item ? String(item.commissionValue) : '10',
   images: item?.images ?? [],
+  videos: item?.videos ?? [],
   isActive: item?.isActive ?? true,
 });
 
@@ -77,15 +82,28 @@ export default function AdminProductsPage() {
   const [editing, setEditing] = useState<AdminProduct | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState({ image: false, video: false });
+  const uploading = busy.image || busy.video;
+  const [tab, setTab] = useState<'products' | 'categories'>('products');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('');
+  const [newCategory, setNewCategory] = useState('');
   const [deleting, setDeleting] = useState<AdminProduct | null>(null);
 
   const query = useQuery({ queryKey: ['admin', 'products'], queryFn: productService.adminList });
   const products = query.data ?? [];
-  const categories = [...new Set(products.map((item) => item.category).filter(Boolean))];
+  const categoryQuery = useQuery({ queryKey: ['admin', 'product-categories'], queryFn: productService.categories });
+  const categories = categoryQuery.data ?? [];
+  const words = search.trim().toLowerCase();
+  const shown = products.filter(
+    (item) =>
+      (!filter || (filter === 'none' ? !item.categoryId : item.categoryId === filter)) &&
+      (!words || item.name.toLowerCase().includes(words)),
+  );
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'product-categories'] });
     void queryClient.invalidateQueries({ queryKey: ['products'] });
   };
   const close = () => {
@@ -96,6 +114,8 @@ export default function AdminProductsPage() {
   const open = (item: AdminProduct | null) => {
     setEditing(item);
     setErrors({});
+    setNewCategory('');
+    setBusy({ image: false, video: false });
     setDraft(toDraft(item));
   };
 
@@ -125,24 +145,18 @@ export default function AdminProductsPage() {
     setErrors((current) => (current[key] ? { ...current, [key]: '' } : current));
   };
 
-  const addPhotos = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = [...(event.target.files ?? [])];
-    event.target.value = '';
-    if (!draft || !files.length) return;
-    const room = MAX_PHOTOS - draft.images.length;
-    if (files.length > room) notify.error(`A product can have ${MAX_PHOTOS} photos.`);
-    setUploading(true);
-    try {
-      for (const file of files.slice(0, room)) {
-        const image = await productService.uploadImage(await resizePhoto(file));
-        setDraft((current) => current && { ...current, images: [...current.images, image] });
-      }
-    } catch (error) {
-      notify.error(errorMessage(error));
-    } finally {
-      setUploading(false);
-    }
-  };
+  const addCategory = useMutation({
+    mutationFn: (name: string) => productService.createCategory(name, 0),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'product-categories'] });
+      set('categoryId', created.id);
+      setNewCategory('');
+    },
+    onError: (error) => notify.error(errorMessage(error)),
+  });
+
+  const media = (key: 'images' | 'videos') => (update: (current: ProductImage[]) => ProductImage[]) =>
+    setDraft((current) => current && { ...current, [key]: update(current[key]) });
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -152,7 +166,7 @@ export default function AdminProductsPage() {
     if (Object.keys(found).length) return;
     save.mutate({
       name: draft.name.trim(),
-      category: draft.category.trim(),
+      categoryId: draft.categoryId || null,
       description: draft.description.trim(),
       returnPolicy: draft.returnPolicy.trim(),
       price: Number(draft.price),
@@ -161,6 +175,7 @@ export default function AdminProductsPage() {
       commissionType: draft.commissionType,
       commissionValue: Number(draft.commissionValue),
       images: draft.images.map((image) => image.key),
+      videos: draft.videos.map((video) => video.key),
       isActive: draft.isActive,
     });
   };
@@ -250,24 +265,52 @@ export default function AdminProductsPage() {
         }
       />
 
-      <Card>
-        <CardHeader title="All products" />
-        <CardBody>
-          {query.isError ? (
-            <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-          ) : (
-            <DataTable
-              columns={columns}
-              data={products}
-              rowKey={(item) => item.id}
-              isLoading={query.isLoading}
-              caption="Products"
-              emptyTitle="No products yet"
-              emptyDescription="Add your first product to open the shop."
-            />
-          )}
-        </CardBody>
-      </Card>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'products', label: 'Products', count: products.length },
+          { id: 'categories', label: 'Categories', count: categories.length },
+        ]}
+      />
+
+      {tab === 'categories' ? (
+        <ProductCategories />
+      ) : (
+        <Card>
+          <CardHeader title="All products" />
+          <CardBody className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <Input type="search" className="pl-10" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name" aria-label="Search products" />
+              </div>
+              <Select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by category" className="sm:w-56">
+                <option value="">All categories</option>
+                <option value="none">No category</option>
+                {categories.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            {query.isError ? (
+              <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+            ) : (
+              <DataTable
+                columns={columns}
+                data={shown}
+                rowKey={(item) => item.id}
+                isLoading={query.isLoading}
+                caption="Products"
+                emptyTitle={products.length ? 'No matching products' : 'No products yet'}
+                emptyDescription={products.length ? 'Try another name or category.' : 'Add your first product to open the shop.'}
+              />
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       <Modal
         open={Boolean(draft)}
@@ -291,18 +334,39 @@ export default function AdminProductsPage() {
               <Input id="product-name" value={draft.name} maxLength={180} onChange={(e) => set('name', e.target.value)} />
             </FormField>
             <FormField label="Category" htmlFor="product-category" hint="Customers can filter the shop by this.">
-              <Input
-                id="product-category"
-                list="product-categories"
-                value={draft.category}
-                maxLength={80}
-                onChange={(e) => set('category', e.target.value)}
-              />
-              <datalist id="product-categories">
-                {categories.map((name) => (
-                  <option key={name} value={name} />
+              <Select id="product-category" value={draft.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
+                <option value="">No category</option>
+                {categories.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
                 ))}
-              </datalist>
+              </Select>
+              <div className="mt-2 flex gap-2">
+                <Input
+                  value={newCategory}
+                  maxLength={80}
+                  placeholder="Or type a new category"
+                  aria-label="New category name"
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter adds the category rather than saving the whole product.
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    if (newCategory.trim().length >= 2) addCategory.mutate(newCategory.trim());
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={addCategory.isPending}
+                  disabled={newCategory.trim().length < 2}
+                  onClick={() => addCategory.mutate(newCategory.trim())}
+                >
+                  Add
+                </Button>
+              </div>
             </FormField>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -343,51 +407,20 @@ export default function AdminProductsPage() {
               </FormField>
             </div>
 
-            <fieldset>
-              <legend className="text-sm font-medium text-ink-700 dark:text-ink-200">Photos</legend>
-              <div className="mt-2 flex flex-wrap gap-3">
-                {draft.images.map((image, index) => (
-                  <div key={image.key} className="relative">
-                    <img src={image.url} alt={`Photo ${index + 1}`} className="h-20 w-20 rounded-lg object-cover" />
-                    <button
-                      type="button"
-                      aria-label={`Remove photo ${index + 1}`}
-                      onClick={() => set('images', draft.images.filter((item) => item.key !== image.key))}
-                      className="absolute -right-2 -top-2 rounded-full bg-rose-600 p-1 text-white shadow"
-                    >
-                      <X className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                    {index === 0 ? (
-                      <span className="mt-1 block text-center text-xs font-semibold text-brand-700 dark:text-brand-300">Cover</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => set('images', [image, ...draft.images.filter((item) => item.key !== image.key)])}
-                        className="mt-1 flex w-full items-center justify-center gap-1 text-xs text-slate-500 hover:text-brand-700"
-                      >
-                        <Star className="h-3 w-3" aria-hidden="true" /> Cover
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {draft.images.length < MAX_PHOTOS && (
-                  <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 text-xs text-slate-500 focus-within:ring-2 focus-within:ring-brand-600 hover:border-brand-500 dark:border-slate-700">
-                    <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                    {uploading ? 'Adding…' : 'Add'}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      multiple
-                      disabled={uploading}
-                      onChange={(event) => void addPhotos(event)}
-                      className="sr-only"
-                      aria-label="Add photos"
-                    />
-                  </label>
-                )}
-              </div>
-              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">Up to {MAX_PHOTOS}. Square photos look best.</p>
-            </fieldset>
+            <MediaEditor
+              kind="image"
+              items={draft.images}
+              max={MAX_PHOTOS}
+              onChange={media('images')}
+              onBusy={(image) => setBusy((current) => ({ ...current, image }))}
+            />
+            <MediaEditor
+              kind="video"
+              items={draft.videos}
+              max={MAX_VIDEOS}
+              onChange={media('videos')}
+              onBusy={(video) => setBusy((current) => ({ ...current, video }))}
+            />
 
             <FormField label="Description" htmlFor="product-description">
               <Textarea id="product-description" rows={4} maxLength={5000} value={draft.description} onChange={(e) => set('description', e.target.value)} />
@@ -406,7 +439,7 @@ export default function AdminProductsPage() {
       <ConfirmDialog
         open={Boolean(deleting)}
         title="Delete product"
-        message={deleting ? `Delete "${deleting.name}" and its photos? Shared links to it will stop working.` : ''}
+        message={deleting ? `Delete "${deleting.name}" and its uploaded photos and videos? Shared links to it will stop working.` : ''}
         confirmLabel="Delete"
         tone="danger"
         loading={remove.isPending}

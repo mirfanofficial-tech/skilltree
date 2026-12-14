@@ -18,6 +18,7 @@ import type {
   Review,
   TeamMember,
   AdminProduct,
+  ProductCategory,
   ShopOrder,
 } from '@/types';
 
@@ -545,6 +546,7 @@ export function seedDatabase() {
     faqs: structuredClone(seedFaqs) as Faq[],
     community: structuredClone(seedCommunity) as CommunityLink[],
     products: [] as AdminProduct[],
+    productCategories: [] as ProductCategory[],
     shopOrders: [] as Array<ShopOrder & { receipt: string }>,
     kyc: [] as KycDetail[],
     adminRoles: [] as AdminRole[],

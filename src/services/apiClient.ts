@@ -132,6 +132,22 @@ export async function downloadFile(path: string, body: Record<string, unknown>):
   }
 }
 
+/** Sends one file as the whole request body, reporting how far it has got. */
+export async function uploadFile<T>(path: string, file: File, onProgress?: (percent: number) => void): Promise<T> {
+  if (USE_MOCKS) return mockRequest<T>('POST', path, { url: URL.createObjectURL(file) });
+  try {
+    const { data } = await client.post<T>(path, file, {
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      // Videos on a slow connection take a while.
+      timeout: 900_000,
+      onUploadProgress: (event) => onProgress?.(Math.round((event.loaded / (event.total || file.size)) * 100)),
+    });
+    return data;
+  } catch (error) {
+    return toAxiosError(error);
+  }
+}
+
 export const api = {
   get: <T>(path: string, params?: RequestOptions['params']) => request<T>('GET', path, { params }),
   post: <T>(path: string, body?: RequestOptions['body']) => request<T>('POST', path, { body }),

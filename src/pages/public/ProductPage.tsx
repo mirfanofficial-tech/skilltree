@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowLeft, RotateCcw, Truck } from 'lucide-react';
+import { ArrowLeft, Film, Play, RotateCcw, Truck } from 'lucide-react';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState, PageLoading } from '@/components/ui/States';
+import { VideoPlayer } from '@/components/VideoPlayer';
 import { useCurrency } from '@/hooks/useCurrency';
 import { productService } from '@/services/productService';
 import { formatCurrency } from '@/utils/format';
+import { getVideoThumbnail } from '@/utils/video';
 
 export default function ProductPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -35,7 +37,12 @@ export default function ProductPage() {
     );
   }
 
-  const photo = product.images[selected] ?? product.images[0];
+  // Photos first, then videos, in one row of thumbnails.
+  const media = [
+    ...product.images.map((item) => ({ ...item, video: false })),
+    ...product.videos.map((item) => ({ ...item, video: true })),
+  ];
+  const current = media[selected] ?? media[0];
 
   return (
     <div className="container-page py-10 sm:py-14">
@@ -45,24 +52,42 @@ export default function ProductPage() {
 
       <div className="mt-5 grid gap-8 lg:grid-cols-2">
         <div>
-          <ProductPhoto url={photo?.url} alt={product.name} className="aspect-square w-full rounded-3xl" />
-          {product.images.length > 1 && (
+          {current?.video ? (
+            <VideoPlayer url={current.url} title={`${product.name} video`} className="overflow-hidden rounded-3xl" />
+          ) : (
+            <ProductPhoto url={current?.url} alt={product.name} className="aspect-square w-full rounded-3xl" />
+          )}
+          {media.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {product.images.map((image, index) => (
-                <button
-                  key={image.key}
-                  type="button"
-                  onClick={() => setSelected(index)}
-                  aria-label={`Show photo ${index + 1}`}
-                  aria-pressed={photo?.key === image.key}
-                  className={clsx(
-                    'overflow-hidden rounded-xl border-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600',
-                    photo?.key === image.key ? 'border-brand-600' : 'border-transparent',
-                  )}
-                >
-                  <ProductPhoto url={image.url} alt="" className="h-16 w-16" />
-                </button>
-              ))}
+              {media.map((item, index) => {
+                const picture = item.video ? getVideoThumbnail(item.url) : item.url;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setSelected(index)}
+                    aria-label={item.video ? `Play video ${index - product.images.length + 1}` : `Show photo ${index + 1}`}
+                    aria-pressed={current?.key === item.key}
+                    className={clsx(
+                      'relative overflow-hidden rounded-xl border-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600',
+                      current?.key === item.key ? 'border-brand-600' : 'border-transparent',
+                    )}
+                  >
+                    {item.video && !picture ? (
+                      <span className="flex h-16 w-16 items-center justify-center bg-ink-900 text-white">
+                        <Film className="h-6 w-6" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <ProductPhoto url={picture ?? undefined} alt="" className="h-16 w-16" />
+                    )}
+                    {item.video && picture && (
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
+                        <Play className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

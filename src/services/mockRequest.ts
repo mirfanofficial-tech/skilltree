@@ -32,6 +32,7 @@ import type {
   Review,
   TeamMember,
   AdminProduct,
+  ProductCategory,
   ShopOrder,
   ShopOrderStatus,
 } from '@/types';
@@ -595,6 +596,46 @@ export async function mockRequest<T>(
     if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
     return { key: String(body?.image), url: String(body?.image) } as T;
   }
+  if (path === '/admin/product-videos' && method === 'POST') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    return { key: String(body?.url), url: String(body?.url) } as T;
+  }
+
+  const shelf = path.match(/^\/admin\/product-categories(?:\/([^/]+))?$/);
+  if (shelf) {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const [, ref] = shelf;
+    const list = (db.productCategories ??= []);
+    const counted = (item: ProductCategory) => ({
+      ...item,
+      productCount: db.products.filter((product) => product.categoryId === item.id).length,
+    });
+    if (method === 'GET') {
+      return clone([...list].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)).map(counted)) as T;
+    }
+    const index = list.findIndex((item) => item.id === ref);
+    if (ref && index < 0) fail('Category not found.', 404);
+    if (method === 'DELETE') {
+      list.splice(index, 1);
+      db.products.forEach((product) => {
+        if (product.categoryId === ref) Object.assign(product, { categoryId: null, category: '', categoryOrder: 0 });
+      });
+      saveDb(db);
+      return { deleted: true } as T;
+    }
+    const name = String(body?.name).trim();
+    if (list.some((item) => item.id !== ref && item.name.toLowerCase() === name.toLowerCase())) {
+      fail('There is already a category with that name.', 409);
+    }
+    const row = { id: ref ?? `category_${Date.now()}`, name, sortOrder: Number(body?.sortOrder ?? 0), productCount: 0 };
+    if (ref) list[index] = row;
+    else list.push(row);
+    db.products.forEach((product) => {
+      if (product.categoryId === row.id) Object.assign(product, { category: row.name, categoryOrder: row.sortOrder });
+    });
+    saveDb(db);
+    return clone(counted(row)) as T;
+  }
 
   const catalog = path.match(/^(\/admin)?\/products(?:\/([^/]+))?$/);
   if (catalog) {
@@ -618,12 +659,17 @@ export async function mockRequest<T>(
       return { deleted: true } as T;
     }
     const images = ((body?.images ?? []) as string[]).map((key) => ({ key, url: key }));
+    const videos = ((body?.videos ?? []) as string[]).map((key) => ({ key, url: key }));
+    const category = db.productCategories?.find((item) => item.id === body?.categoryId);
     const id = ref ?? `product_${Date.now()}`;
     const base = String(body?.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'product';
     const row = {
       ...body,
       id,
       images,
+      videos,
+      category: category?.name ?? '',
+      categoryOrder: category?.sortOrder ?? 0,
       slug: ref ? db.products[index].slug : db.products.some((item) => item.slug === base) ? `${base}-${Date.now()}` : base,
       createdAt: ref ? db.products[index].createdAt : new Date().toISOString(),
     } as AdminProduct;

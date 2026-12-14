@@ -111,17 +111,21 @@ export function ShareProductModal({
 
         {product.images.length > 0 && (
           <div>
-            <p className="mb-2 text-sm font-medium">Photos to post (click to download)</p>
+            <p className="mb-2 text-sm font-medium">Photos to post (click to download or open)</p>
             <div className="flex flex-wrap gap-2">
               {product.images.map((image, index) => (
                 <button
                   key={image.key}
                   type="button"
-                  onClick={() => void downloadPhoto(image.url, `${product.slug}-${index + 1}.${image.key.split('.').pop()}`)}
+                  onClick={() => {
+                    // Another site's picture cannot be read by this page, so it opens in a new tab to save.
+                    if (image.key === image.url && image.url.startsWith('https://')) window.open(image.url, '_blank', 'noopener,noreferrer');
+                    else void downloadPhoto(image.url, `${product.slug}-${index + 1}.${image.key.split('.').pop()}`);
+                  }}
                   aria-label={`Download photo ${index + 1}`}
                   className="group relative overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                 >
-                  <img src={image.url} alt="" className="h-20 w-20 object-cover" />
+                  <img src={image.url} alt="" referrerPolicy="no-referrer" className="h-20 w-20 object-cover" />
                   <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white opacity-0 transition group-hover:opacity-100">
                     <Download className="h-5 w-5" aria-hidden="true" />
                   </span>

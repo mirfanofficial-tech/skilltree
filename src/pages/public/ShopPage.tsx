@@ -29,7 +29,10 @@ export default function ShopPage() {
 
   const products = useMemo(() => query.data ?? [], [query.data]);
   const categories = useMemo(
-    () => [...new Set(products.map((item) => item.category).filter(Boolean))].sort(),
+    () => {
+      const order = new Map(products.filter((item) => item.category).map((item) => [item.category, item.categoryOrder]));
+      return [...order.keys()].sort((a, b) => order.get(a)! - order.get(b)! || a.localeCompare(b));
+    },
     [products],
   );
   const shown = useMemo(() => {
