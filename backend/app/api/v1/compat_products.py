@@ -1,6 +1,6 @@
 """The product catalog: public shop reads, admin management, categories, photos and videos.
 
-A photo or video is either an https link to a file kept elsewhere, or a file uploaded here.
+A photo is an https link to a file kept elsewhere, or a file uploaded here. Videos are links only.
 Links are only stored and handed to the browser; this server never fetches them.
 
 Served under ``/compat`` with the camelCase shapes the React app expects.
@@ -33,10 +33,8 @@ router = APIRouter(prefix="/compat", tags=["frontend-compat"])
 MAX_IMAGES = 10
 MAX_VIDEOS = 5
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
-MAX_VIDEO_BYTES = 50 * 1024 * 1024
 MAX_LINK = 1000
 IMAGE_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
-VIDEO_NAME = re.compile(r"^[0-9a-f]{32}\.(mp4|webm)$")
 # The site is served over https, where browsers block plain http pictures and videos.
 LINK = re.compile(r"^https://[^\s\"'<>\\]+$")
 Money = Annotated[Decimal, Field(ge=0, le=10_000_000, decimal_places=2)]
@@ -46,8 +44,8 @@ def _text(max_length: int, min_length: int = 0) -> Any:
     return StringConstraints(strip_whitespace=True, min_length=min_length, max_length=max_length)
 
 
-def _media(values: list[str], uploaded: re.Pattern[str]) -> bool:
-    return all(uploaded.match(value) or (len(value) <= MAX_LINK and LINK.match(value)) for value in values)
+def _is_link(value: str) -> bool:
+    return len(value) <= MAX_LINK and bool(LINK.match(value))
 
 
 class ProductIn(BaseModel):
@@ -72,10 +70,10 @@ class ProductIn(BaseModel):
             raise ValueError("A percentage commission cannot be more than 100.")
         if self.commissionType == "fixed" and self.commissionValue > self.price:
             raise ValueError("The commission cannot be more than the price.")
-        if not _media(self.images, IMAGE_NAME):
+        if not all(IMAGE_NAME.match(value) or _is_link(value) for value in self.images):
             raise ValueError("Each photo must be an https link or an uploaded file.")
-        if not _media(self.videos, VIDEO_NAME):
-            raise ValueError("Each video must be an https link or an uploaded file.")
+        if not all(_is_link(value) for value in self.videos):
+            raise ValueError("Each video must be an https link.")
         return self
 
 
@@ -90,10 +88,6 @@ class CategoryIn(BaseModel):
 
 def _folder() -> Path:
     return Path(settings.UPLOAD_DIR) / "products"
-
-
-def _video_folder() -> Path:
-    return Path(settings.UPLOAD_DIR) / "product-videos"
 
 
 def read_image(data_url: str, max_bytes: int, message: str) -> tuple[bytes, str]:
@@ -117,19 +111,10 @@ def read_image(data_url: str, max_bytes: int, message: str) -> tuple[bytes, str]
     return content, suffix
 
 
-def _video_suffix(head: bytes) -> str | None:
-    # QuickTime and HEIC files share MP4's container but do not play in most browsers.
-    if head[4:8] == b"ftyp" and head[8:12] not in (b"qt  ", b"heic", b"heix", b"mif1", b"avif"):
-        return "mp4"
-    if head.startswith(b"\x1a\x45\xdf\xa3"):
-        return "webm"
-    return None
-
-
-def _file_url(request: Request, route: str, value: str) -> dict[str, str]:
+def _image(request: Request, value: str) -> dict[str, str]:
     if value.startswith("https://"):
         return {"key": value, "url": value}
-    return {"key": value, "url": f"{str(request.base_url).rstrip('/')}/api/v1/compat/{route}/{value}"}
+    return {"key": value, "url": f"{str(request.base_url).rstrip('/')}/api/v1/compat/product-images/{value}"}
 
 
 def _public(request: Request, row: Product) -> dict[str, Any]:
@@ -146,8 +131,8 @@ def _public(request: Request, row: Product) -> dict[str, Any]:
         "price": float(row.price),
         "deliveryFee": float(row.delivery_fee),
         "stock": row.stock,
-        "images": [_file_url(request, "product-images", value) for value in row.images or []],
-        "videos": [_file_url(request, "product-videos", value) for value in row.videos or []],
+        "images": [_image(request, value) for value in row.images or []],
+        "videos": [{"key": value, "url": value} for value in row.videos or []],
         "createdAt": row.created_at.isoformat(),
     }
 
@@ -197,12 +182,11 @@ async def _apply(db: AsyncSession, row: Product, body: ProductIn) -> None:
     row.is_active = body.isActive
 
 
-def _remove_files(images: set[str], videos: set[str]) -> None:
-    """Delete uploaded files no longer used. Links match neither pattern and are left alone."""
-    for names, pattern, folder in ((images, IMAGE_NAME, _folder()), (videos, VIDEO_NAME, _video_folder())):
-        for name in names:
-            if pattern.match(name):
-                (folder / name).unlink(missing_ok=True)
+def _remove_files(names: set[str]) -> None:
+    """Delete uploaded photos no longer used. Links are left alone."""
+    for name in names:
+        if IMAGE_NAME.match(name):
+            (_folder() / name).unlink(missing_ok=True)
 
 
 @router.get("/products")
@@ -219,24 +203,13 @@ async def public_product(slug: str, request: Request, db: AsyncSession = Depends
     return _public(request, row)
 
 
-# A new upload always gets a new name, so browsers may keep these.
-KEEP = {"Cache-Control": "public, max-age=31536000, immutable"}
-
-
 @router.get("/product-images/{name}")
 async def product_image(name: str):
     path = _folder() / name
     if not IMAGE_NAME.match(name) or not path.is_file():
         raise NotFoundError("Photo not found.")
-    return FileResponse(path, headers=KEEP)
-
-
-@router.get("/product-videos/{name}")
-async def product_video(name: str):
-    path = _video_folder() / name
-    if not VIDEO_NAME.match(name) or not path.is_file():
-        raise NotFoundError("Video not found.")
-    return FileResponse(path, headers=KEEP)
+    # A new upload always gets a new name, so browsers may keep this one.
+    return FileResponse(path, headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @router.get("/admin/products")
@@ -253,32 +226,7 @@ async def upload_image(body: ImageIn, request: Request, admin: User = Depends(re
     name = f"{uuid4().hex}.{suffix}"
     _folder().mkdir(parents=True, exist_ok=True)
     (_folder() / name).write_bytes(content)
-    return _file_url(request, "product-images", name)
-
-
-@router.post("/admin/product-videos", status_code=status.HTTP_201_CREATED)
-async def upload_video(request: Request, admin: User = Depends(require_admin)):
-    """The request body is the video file itself, written to disk as it arrives."""
-    folder = _video_folder()
-    folder.mkdir(parents=True, exist_ok=True)
-    partial = folder / f"{uuid4().hex}.part"
-    head, size = b"", 0
-    try:
-        with partial.open("wb") as output:
-            async for chunk in request.stream():
-                size += len(chunk)
-                if size > MAX_VIDEO_BYTES:
-                    raise ValidationError(f"That video is larger than {MAX_VIDEO_BYTES // (1024 * 1024)} MB.")
-                head += chunk[: 12 - len(head)]
-                output.write(chunk)
-        suffix = _video_suffix(head)
-        if suffix is None:
-            raise ValidationError("Choose an MP4 or WebM video.")
-        name = f"{uuid4().hex}.{suffix}"
-        partial.replace(folder / name)
-    finally:
-        partial.unlink(missing_ok=True)
-    return _file_url(request, "product-videos", name)
+    return _image(request, name)
 
 
 @router.post("/admin/products", status_code=status.HTTP_201_CREATED)
@@ -307,13 +255,12 @@ async def update_product(
     db: AsyncSession = Depends(get_db),
 ):
     row = await _find(db, product_id)
-    images = set(row.images or []) - set(body.images)
-    videos = set(row.videos or []) - set(body.videos)
+    dropped = set(row.images or []) - set(body.images)
     await _apply(db, row, body)
     await audit_service.record(db, admin.id, "products.updated", "Product", row.id)
     await db.commit()
     await db.refresh(row)
-    _remove_files(images, videos)
+    _remove_files(dropped)
     return _admin(request, row)
 
 
@@ -322,11 +269,11 @@ async def delete_product(
     product_id: str, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)
 ):
     row = await _find(db, product_id)
-    images, videos = set(row.images or []), set(row.videos or [])
+    images = set(row.images or [])
     await db.delete(row)
     await audit_service.record(db, admin.id, "products.deleted", "Product", row.id)
     await db.commit()
-    _remove_files(images, videos)
+    _remove_files(images)
     return {"deleted": True}
 
 

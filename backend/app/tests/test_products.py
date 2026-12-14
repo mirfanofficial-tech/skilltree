@@ -2,7 +2,6 @@ import base64
 
 import pytest
 
-from app.api.v1 import compat_products
 from app.core.config import settings
 from app.models.user import UserRole
 from app.tests.conftest import auth_headers, create_user
@@ -133,33 +132,9 @@ async def test_photos_and_videos_can_be_links(client, db_session):
         product(images=["javascript:alert(1)"]),
         product(images=['https://cdn.example.com/"onerror="x']),
         product(videos=["data:video/mp4;base64,AAAA"]),
+        product(videos=["0" * 32 + ".mp4"]),
         product(videos=["https://youtu.be/x"] * 6),
         product(images=["https://cdn.example.com/a.jpg"] * 11),
     ):
         assert (await client.post(f"{BASE}/admin/products", json=bad, headers=admin)).status_code == 422
     assert (await client.delete(f"{BASE}/admin/products/{made.json()['id']}", headers=admin)).status_code == 200
-
-
-async def test_uploaded_videos_are_checked_served_and_removed(client, db_session, uploads, monkeypatch):
-    admin = await admin_headers(db_session)
-    movie = b"\x00\x00\x00\x18ftypisom" + b"0" * 100
-    upload = f"{BASE}/admin/product-videos"
-    for bad in (b"<html></html>", b"\x00\x00\x00\x14ftypqt  " + b"0" * 20, b""):
-        assert (await client.post(upload, content=bad, headers=admin)).status_code == 422
-    assert (await client.post(upload, content=movie)).status_code == 401
-
-    video = (await client.post(upload, content=movie, headers=admin)).json()
-    assert video["key"].endswith(".mp4")
-    served = await client.get(f"{BASE}/product-videos/{video['key']}")
-    assert served.content == movie and served.headers["content-type"] == "video/mp4"
-    # Browsers ask for parts of a video when seeking.
-    part = await client.get(f"{BASE}/product-videos/{video['key']}", headers={"Range": "bytes=0-3"})
-    assert part.status_code == 206 and part.content == movie[:4]
-
-    monkeypatch.setattr(compat_products, "MAX_VIDEO_BYTES", 50)
-    assert (await client.post(upload, content=movie, headers=admin)).status_code == 422
-    assert [item.name for item in (uploads / "product-videos").iterdir()] == [video["key"]]
-
-    made = (await client.post(f"{BASE}/admin/products", json=product(videos=[video["key"]]), headers=admin)).json()
-    await client.put(f"{BASE}/admin/products/{made['id']}", json=product(), headers=admin)
-    assert not (uploads / "product-videos" / video["key"]).exists()

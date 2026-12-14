@@ -1,6 +1,6 @@
-/** A product's photos or videos: paste links to files kept elsewhere, or upload from this device. */
+/** A product's photos or videos, pasted as links to files kept elsewhere. Photos can also be uploaded. */
 import { useState, type ChangeEvent } from 'react';
-import { Film, ImagePlus, Link2, Star, Upload, X } from 'lucide-react';
+import { Film, ImagePlus, Link2, Star, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/FormField';
 import { errorMessage } from '@/services/errors';
@@ -9,8 +9,6 @@ import type { ProductImage } from '@/types';
 import { resizePhoto } from '@/utils/image';
 import { notify } from '@/utils/toast';
 import { getEmbedUrl, getVideoThumbnail, isVideoFile } from '@/utils/video';
-
-const MAX_VIDEO_MB = 50;
 
 /** Whether a link really is a picture; a page that merely shows one is not. */
 const loadsAsImage = (url: string) =>
@@ -90,18 +88,11 @@ export function MediaEditor({
     const files = [...(event.target.files ?? [])];
     event.target.value = '';
     if (!files.length) return;
-    if (files.length > room) notify.error(`A product can have ${max} ${noun}s.`);
+    if (files.length > room) notify.error(`A product can have ${max} photos.`);
     try {
       for (const file of files.slice(0, room)) {
-        if (image) {
-          busy('Uploading…');
-          add(await productService.uploadImage(await resizePhoto(file)));
-        } else if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
-          notify.error(`${file.name} is larger than ${MAX_VIDEO_MB} MB.`);
-        } else {
-          busy('Uploading…');
-          add(await productService.uploadVideo(file, (percent) => busy(`Uploading ${percent}%`)));
-        }
+        busy('Uploading…');
+        add(await productService.uploadImage(await resizePhoto(file)));
       }
     } catch (error) {
       notify.error(errorMessage(error));
@@ -146,8 +137,6 @@ export function MediaEditor({
     );
   };
 
-  const Icon = image ? ImagePlus : Upload;
-
   return (
     <fieldset className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
       <legend className="px-1 text-sm font-medium text-ink-700 dark:text-ink-200">
@@ -168,19 +157,21 @@ export function MediaEditor({
             <Button type="button" variant="outline" size="sm" onClick={() => void addLinks()} disabled={!links.trim() || Boolean(working)}>
               <Link2 className="h-3.5 w-3.5" /> Add {noun} links
             </Button>
-            <label className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold focus-within:ring-2 focus-within:ring-brand-600 hover:border-brand-500 dark:border-slate-700">
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              Upload {noun}s
-              <input
-                type="file"
-                accept={image ? 'image/png,image/jpeg,image/webp' : 'video/mp4,video/webm'}
-                multiple
-                disabled={Boolean(working)}
-                onChange={(event) => void upload(event)}
-                className="sr-only"
-                aria-label={`Upload ${noun}s`}
-              />
-            </label>
+            {image && (
+              <label className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold focus-within:ring-2 focus-within:ring-brand-600 hover:border-brand-500 dark:border-slate-700">
+                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                Upload photos
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  multiple
+                  disabled={Boolean(working)}
+                  onChange={(event) => void upload(event)}
+                  className="sr-only"
+                  aria-label="Upload photos"
+                />
+              </label>
+            )}
             <span role="status" className="text-xs text-slate-500">
               {working}
             </span>
@@ -190,7 +181,7 @@ export function MediaEditor({
       <p className="text-xs text-ink-500 dark:text-ink-400">
         {image
           ? 'Square pictures look best. A linked picture disappears from your shop if it is removed from the other site.'
-          : `Uploaded videos: MP4 or WebM, up to ${MAX_VIDEO_MB} MB each.`}
+          : 'Videos are added by link only. A linked video stops playing if it is removed from the other site.'}
       </p>
     </fieldset>
   );

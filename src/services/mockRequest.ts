@@ -596,11 +596,6 @@ export async function mockRequest<T>(
     if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
     return { key: String(body?.image), url: String(body?.image) } as T;
   }
-  if (path === '/admin/product-videos' && method === 'POST') {
-    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
-    return { key: String(body?.url), url: String(body?.url) } as T;
-  }
-
   const shelf = path.match(/^\/admin\/product-categories(?:\/([^/]+))?$/);
   if (shelf) {
     if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
