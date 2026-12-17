@@ -508,6 +508,7 @@ export interface AdminProduct extends Product {
 }
 
 export type ShopOrderStatus =
+  | 'unpaid'
   | 'pending'
   | 'confirmed'
   | 'shipped'
@@ -536,6 +537,8 @@ export interface TrackedOrder {
   shippedAt?: string;
   deliveredAt?: string;
   closedAt?: string;
+  /** Set when the order is paid online: where to send the buyer to pay. */
+  checkoutUrl?: string;
 }
 
 export interface ShopOrder extends TrackedOrder {
@@ -593,8 +596,9 @@ export interface ShopOrderInput {
   city: string;
   note: string;
   paymentMethod: string;
-  paymentReference: string;
-  receipt: string;
+  /** Not needed when paying online. */
+  paymentReference?: string;
+  receipt?: string;
   affiliateCode?: string | null;
   captchaToken?: string;
 }
@@ -665,3 +669,39 @@ export type ProductInput = Omit<
   AdminProduct,
   'id' | 'slug' | 'createdAt' | 'category' | 'categoryOrder' | 'images' | 'videos' | 'sold' | 'rating' | 'reviewCount'
 > & { images: string[]; videos: string[] };
+
+export type LeadStatus = 'new' | 'contacted' | 'interested' | 'enrolled' | 'not_interested';
+
+/** Someone who left their details on the website popup or contact form. */
+export interface Lead {
+  id: string;
+  source: 'popup' | 'contact';
+  name: string;
+  age: string;
+  whatsapp: string;
+  email: string;
+  profession: string;
+  subject: string;
+  message: string;
+  status: LeadStatus;
+  staffNote: string;
+  contactedAt: string | null;
+  createdAt: string;
+}
+
+export interface LeadPage {
+  items: Lead[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<LeadStatus, number>;
+}
+
+export interface LeadInput {
+  name: string;
+  age?: string;
+  whatsapp?: string;
+  email?: string;
+  profession?: string;
+  message?: string;
+}

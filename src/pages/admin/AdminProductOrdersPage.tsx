@@ -25,6 +25,7 @@ const PAGE_SIZE = 20;
 type Action = ShopOrderAction['action'];
 
 const ACTIONS: Record<ShopOrderStatus, Action[]> = {
+  unpaid: ['reject'],
   pending: ['confirm', 'reject'],
   confirmed: ['ship', 'cancel'],
   shipped: ['deliver', 'return'],
@@ -65,7 +66,8 @@ export default function AdminProductOrdersPage() {
   const receipt = useQuery({
     queryKey: ['admin', 'product-orders', 'receipt', open?.id],
     queryFn: () => shopOrderService.receipt(open!.id),
-    enabled: Boolean(open),
+    // Orders paid online have no receipt: the payment service confirmed them.
+    enabled: Boolean(open) && open?.paymentMethod !== 'gateway',
   });
 
   const show = (order: ShopOrder | null) => {
@@ -271,7 +273,13 @@ export default function AdminProductOrdersPage() {
 
               <div>
                 <p className="mb-2 text-sm font-semibold">Payment receipt</p>
-                {receipt.isLoading ? (
+                {open.paymentMethod === 'gateway' ? (
+                  <InfoNote tone="info">
+                    {open.status === 'unpaid'
+                      ? 'Online payment started and not paid yet. The order is confirmed by itself when the payment arrives. Reject it if the customer gave up.'
+                      : 'Paid online. The payment service confirmed this payment, so there is no receipt to check.'}
+                  </InfoNote>
+                ) : receipt.isLoading ? (
                   <p className="text-sm text-slate-500">Loading…</p>
                 ) : receipt.data ? (
                   <img src={receipt.data.image} alt="Payment receipt" className="max-h-[28rem] w-full rounded-xl border border-slate-200 object-contain dark:border-slate-700" />

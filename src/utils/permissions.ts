@@ -14,6 +14,7 @@ export const PERMISSION_SECTIONS = [
   { key: 'content', label: 'Reviews, team, FAQs & community', manage: true },
   { key: 'products', label: 'Products', manage: true },
   { key: 'product_orders', label: 'Product orders & receipts', manage: true },
+  { key: 'leads', label: 'Leads (website enquiries)', manage: true },
   { key: 'settings', label: 'Settings & payment accounts', manage: true },
   { key: 'audit', label: 'Audit log', manage: false },
 ] as const;
@@ -36,6 +37,7 @@ const PAGE_SECTIONS: Record<string, string> = {
   team: 'content',
   faqs: 'content',
   community: 'content',
+  leads: 'leads',
   settings: 'settings',
   'audit-log': 'audit',
 };

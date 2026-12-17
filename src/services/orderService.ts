@@ -12,7 +12,8 @@ export interface CreateOrderPayload {
 }
 
 export const orderService = {
-  create: (payload: CreateOrderPayload) => api.post<Order>('/orders', payload),
+  /** `checkoutUrl` is set for online payment: the buyer is sent there to pay. */
+  create: (payload: CreateOrderPayload) => api.post<Order & { checkoutUrl?: string }>('/orders', payload),
   list: (params?: Record<string, string | number | boolean | undefined>) =>
     api.get<Paginated<Order>>('/orders', params),
   detail: (id: string) => api.get<Order>(`/orders/${id}`),

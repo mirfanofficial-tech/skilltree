@@ -28,6 +28,7 @@ import { StatsSection } from '@/components/home/StatsSection';
 import { HowItWorks } from '@/components/home/HowItWorks';
 import { TeamSection } from '@/components/home/TeamSection';
 import { WhyChooseUsSection } from '@/components/home/WhyChooseUsSection';
+import { leadService } from '@/services/leadService';
 import { StartPopup } from '@/components/home/StartPopup';
 import { CardSkeleton, EmptyState, ErrorState } from '@/components/ui/States';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -38,25 +39,13 @@ import { formatCurrency, formatDuration, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
 
 const START_POPUP_KEY = 'skilltree_start_popup_seen';
-const START_LEADS_KEY = 'skilltree_start_leads';
 
-/** Remember dismissed popups and keep collected answers on this device. */
+/** Remember on this device that the popup was dismissed. */
 function readStorage(key: string): string | null {
   try {
     return window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key);
   } catch {
     return null;
-  }
-}
-
-function saveStartLead(data: { name: string; age: string; whatsapp: string; profession: string; message: string }) {
-  try {
-    const existing = window.localStorage.getItem(START_LEADS_KEY);
-    const leads = existing ? (JSON.parse(existing) as unknown[]) : [];
-    leads.push({ ...data, submittedAt: new Date().toISOString() });
-    window.localStorage.setItem(START_LEADS_KEY, JSON.stringify(leads));
-  } catch {
-    // Storage can be unavailable in private mode; the toast still confirms the submission.
   }
 }
 
@@ -103,9 +92,9 @@ export default function HomePage() {
       <ScrollProgress />
       <StartPopup
         open={showStartPopup}
-        onSubmit={(data) => {
-          saveStartLead(data);
-          notify.success(`Thanks ${data.name}! We'll help you find the right bundle.`);
+        onSubmit={async (data) => {
+          await leadService.submit(data);
+          notify.success(`Thanks ${data.name}! Our team will contact you soon.`);
         }}
         onClose={dismissStartPopup}
       />

@@ -20,6 +20,7 @@ import type {
   AdminProduct,
   ProductCategory,
   AdminProductReview,
+  Lead,
   ShopOrder,
 } from '@/types';
 
@@ -550,6 +551,7 @@ export function seedDatabase() {
     productCategories: [] as ProductCategory[],
     shopOrders: [] as Array<ShopOrder & { receipt: string }>,
     productReviews: [] as Array<AdminProductReview & { productId: string }>,
+    leads: [] as Lead[],
     kyc: [] as KycDetail[],
     adminRoles: [] as AdminRole[],
     /** Administrator id to role id; administrators without an entry are super admins. */

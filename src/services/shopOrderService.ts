@@ -12,6 +12,9 @@ import { api } from './apiClient';
 export const shopOrderService = {
   place: (input: ShopOrderInput) => api.post<TrackedOrder>('/shop-orders', input),
   review: (input: ReviewInput) => api.post<{ id: string }>('/shop-orders/review', input),
+  /** A fresh payment link for an order whose online payment was not finished. */
+  payAgain: (orderNumber: string, phone: string) =>
+    api.post<{ checkoutUrl: string }>('/shop-orders/pay', { orderNumber, phone }),
   track: (orderNumber: string, phone: string) =>
     api.post<TrackedOrder>('/shop-orders/track', { orderNumber, phone }),
   report: (days: number) => api.get<ShopReport>('/admin/shop-reports', { days }),

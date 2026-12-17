@@ -36,8 +36,9 @@ def _sale(order: ProductOrder, commission: Commission | None) -> dict[str, Any]:
         amount = commission.amount
     else:
         # Nothing is owed until the payment is confirmed.
-        state = "waiting" if order.status == "pending" else "none"
-        amount = order.commission_amount if order.status == "pending" else Decimal("0")
+        waiting = order.status in ("pending", "unpaid")
+        state = "waiting" if waiting else "none"
+        amount = order.commission_amount if waiting else Decimal("0")
     return {
         "id": str(order.id),
         "number": order.number,

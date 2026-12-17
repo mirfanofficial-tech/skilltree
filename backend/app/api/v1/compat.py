@@ -82,6 +82,7 @@ from app.services import (
     order_service,
     payout_service,
     rank_service,
+    safepay_service,
     setting_service,
 )
 
@@ -412,6 +413,7 @@ async def frontend_settings(db: AsyncSession) -> dict[str, Any]:
     if isinstance(enabled, str):
         enabled = [item.strip() for item in enabled.split(",") if item.strip()]
     enabled_set = set(enabled)
+    online = safepay_service.configured()
 
     saved = raw.get("payment_accounts") or {}
 
@@ -437,7 +439,17 @@ async def frontend_settings(db: AsyncSession) -> dict[str, Any]:
         }.get(key, {})
         return {name: value.strip() for name, value in raw_fields.items() if value and value.strip()}
 
-    methods: list[dict[str, Any]] = []
+    methods: list[dict[str, Any]] = [
+        {
+            "id": "gateway",
+            "name": PAYMENT_METHOD_LABELS["gateway"],
+            "type": "gateway",
+            "enabled": online and "gateway" in enabled_set,
+            "description": PAYMENT_METHOD_DESCRIPTIONS["gateway"]
+            if online
+            else "Not set up yet: the Safepay keys are missing on the server.",
+        }
+    ]
     for key in DEFAULT_PAYMENT_METHODS:
         method: dict[str, Any] = {
             "id": key,
@@ -898,7 +910,23 @@ async def public_ranks(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/contact")
-async def contact(body: dict[str, Any]):
+async def contact(body: dict[str, Any], request: Request, db: AsyncSession = Depends(get_db)):
+    """Keep the message as a lead so staff can reply, then thank the visitor."""
+    from app.api.v1.compat_leads import LeadIn, save_lead
+
+    name = str(body.get("name") or "").strip()
+    if name:
+        await save_lead(
+            db,
+            request,
+            LeadIn(
+                name=name,
+                email=str(body.get("email") or ""),
+                subject=str(body.get("subject") or ""),
+                message=str(body.get("message") or ""),
+                source="contact",
+            ),
+        )
     return {"success": True, "message": "Thanks! We will reply within two business days."}
 
 
@@ -988,11 +1016,12 @@ async def create_order(
     offered = (await frontend_settings(db))["paymentMethods"]
     if not any(item["id"] == method and item["enabled"] for item in offered):
         raise ValidationError("This payment method is not available.")
+    online = method == "gateway"
     reference = str(body.get("paymentReference") or "").strip()
     receipt = str(body.get("proofUrl") or "")
-    if not re.match(r"data:image/(png|jpeg|webp);base64,", receipt):
+    if not online and not re.match(r"data:image/(png|jpeg|webp);base64,", receipt):
         raise ValidationError("Upload an image of your payment receipt.")
-    if reference:
+    if reference and not online:
         duplicate = await db.scalar(select(Payment.id).where(Payment.gateway_ref == reference[:160]))
         if duplicate is not None:
             raise ConflictError("This payment reference has already been submitted.")
@@ -1004,25 +1033,50 @@ async def create_order(
     )
     order.notes = str(body.get("notes") or "")[:1000] or None
 
-    proof_key = await save_proof(receipt)
-    prefix = MANUAL_REFERENCE_PREFIXES[method]
-    db.add(
-        Payment(
-            order_id=order.id,
-            method=method,
-            gateway_ref=reference[:160] or f"{prefix}_{uuid4().hex}",
-            amount=order.amount,
-            status=PaymentStatus.PENDING,
-            proof_url=proof_key,
+    checkout_url = ""
+    if online:
+        try:
+            tracker, checkout_url = await safepay_service.start_payment(
+                reference=f"pkg:{order.id}",
+                amount=order.amount,
+                currency=order.currency,
+                return_path=f"/payment/return/package/{order.id}",
+                cancel_path="/dashboard/orders",
+            )
+        except Exception:
+            # No payment was started, so this order must not wait for one.
+            order.status = OrderStatus.FAILED
+            await db.commit()
+            raise
+        db.add(
+            Payment(
+                order_id=order.id,
+                method=method,
+                gateway_ref=tracker,
+                amount=order.amount,
+                status=PaymentStatus.PENDING,
+            )
         )
-    )
+    else:
+        proof_key = await save_proof(receipt)
+        prefix = MANUAL_REFERENCE_PREFIXES[method]
+        db.add(
+            Payment(
+                order_id=order.id,
+                method=method,
+                gateway_ref=reference[:160] or f"{prefix}_{uuid4().hex}",
+                amount=order.amount,
+                status=PaymentStatus.PENDING,
+                proof_url=proof_key,
+            )
+        )
     await db.commit()
     await db.refresh(order)
 
     order = await db.scalar(order_query().where(Order.id == order.id))
     if order is None:  # pragma: no cover - defensive
         raise NotFoundError("Order not found.")
-    return order_out(order, request)
+    return {**order_out(order, request), "checkoutUrl": checkout_url} if online else order_out(order, request)
 
 
 @router.get("/orders")
@@ -2295,7 +2349,9 @@ async def admin_update_settings(
             for item in methods
             if isinstance(item, dict) and item.get("enabled") and str(item.get("type")) in PAYMENT_METHODS
         }
-        enabled = [key for key in DEFAULT_PAYMENT_METHODS if key in requested]
+        if not safepay_service.configured():
+            requested.discard("gateway")
+        enabled = [key for key in ("gateway", *DEFAULT_PAYMENT_METHODS) if key in requested]
         await setting_service.set_value(db, "enabled_payment_methods", enabled)
         changes["enabled_payment_methods"] = enabled
         accounts = payment_accounts(methods)

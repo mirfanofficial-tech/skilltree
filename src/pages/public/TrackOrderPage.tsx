@@ -82,6 +82,11 @@ export default function TrackOrderPage() {
     mutationFn: (entered: { number: string; phone: string }) => shopOrderService.track(entered.number, entered.phone),
   });
   const order = track.data;
+  const pay = useMutation({
+    mutationFn: (entered: { number: string; phone: string }) => shopOrderService.payAgain(entered.number, entered.phone),
+    onSuccess: (result) => window.location.assign(result.checkoutUrl),
+    onError: (error) => notify.error(errorMessage(error)),
+  });
   // The details the order was found with, which the review must send too.
   const found = track.variables;
 
@@ -144,6 +149,16 @@ export default function TrackOrderPage() {
                 </li>
               ))}
             </ul>
+            {order.status === 'unpaid' && found && (
+              <div className="space-y-3 rounded-2xl bg-amber-50 p-4 dark:bg-amber-950/30">
+                <p className="text-sm text-ink-700 dark:text-ink-200">
+                  This order is waiting for its online payment. Your items are not set aside until you pay.
+                </p>
+                <Button type="button" loading={pay.isPending} onClick={() => pay.mutate(found)}>
+                  Pay {formatCurrency(order.total, order.currency)} now
+                </Button>
+              </div>
+            )}
             {order.statusNote && <InfoNote tone="warning">{order.statusNote}</InfoNote>}
             {order.courier || order.trackingNumber ? (
               <p className="text-sm text-ink-600 dark:text-ink-300">

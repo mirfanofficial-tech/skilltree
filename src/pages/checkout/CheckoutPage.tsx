@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Landmark, Smartphone } from 'lucide-react';
+import { ArrowLeft, CreditCard, Landmark, Smartphone } from 'lucide-react';
 import { z } from 'zod';
 import { Reveal } from '@/components/animation/Reveal';
 import { SlideFade } from '@/components/animation/SlideFade';
@@ -46,15 +46,30 @@ const MANUAL_METHOD_COPY = {
   },
 } as const;
 
-const checkoutSchema = z.object({
-  paymentMethod: z.enum(['jazzcash', 'easypaisa', 'bank_transfer']),
-  proofUrl: z.string().min(1, 'Attach an image of your payment receipt.'),
-  paymentReference: z.string().trim().min(1, 'Enter the transaction ID or payment reference.'),
-  notes: z.string().max(500, 'Please keep notes under 500 characters.'),
-});
+const checkoutSchema = z
+  .object({
+    paymentMethod: z.enum(['gateway', 'jazzcash', 'easypaisa', 'bank_transfer']),
+    proofUrl: z.string(),
+    paymentReference: z.string().trim(),
+    notes: z.string().max(500, 'Please keep notes under 500 characters.'),
+  })
+  .superRefine((values, context) => {
+    // Paying online needs no receipt: the payment service confirms it.
+    if (values.paymentMethod === 'gateway') return;
+    if (!values.proofUrl) {
+      context.addIssue({ code: 'custom', path: ['proofUrl'], message: 'Attach an image of your payment receipt.' });
+    }
+    if (!values.paymentReference) {
+      context.addIssue({
+        code: 'custom',
+        path: ['paymentReference'],
+        message: 'Enter the transaction ID or payment reference.',
+      });
+    }
+  });
 type CheckoutValues = z.infer<typeof checkoutSchema>;
 
-/** Buyers pay outside the platform, then upload the receipt for an admin to verify. */
+/** Buyers pay online, or pay outside the platform and upload the receipt for an admin to verify. */
 export default function CheckoutPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -71,7 +86,7 @@ export default function CheckoutPage() {
     queryFn: catalogService.publicSettings,
   });
 
-  const methods = (settingsQuery.data?.paymentMethods ?? []).filter((method) => method.type !== 'gateway');
+  const methods = settingsQuery.data?.paymentMethods ?? [];
   const {
     register,
     control,
@@ -82,14 +97,15 @@ export default function CheckoutPage() {
   } = useForm<CheckoutValues>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
-      paymentMethod: 'jazzcash',
+      paymentMethod: 'gateway',
       proofUrl: '',
       paymentReference: '',
       notes: '',
     },
   });
   const paymentMethod = watch('paymentMethod');
-  const manualCopy = MANUAL_METHOD_COPY[paymentMethod];
+  const online = paymentMethod === 'gateway';
+  const manualCopy = online ? null : MANUAL_METHOD_COPY[paymentMethod];
   const selectedMethod = methods.find((method) => method.type === paymentMethod);
   const destination = selectedMethod
     ? [
@@ -119,6 +135,11 @@ export default function CheckoutPage() {
       }),
     onSuccess: (order) => {
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      if (order.checkoutUrl) {
+        // On to the secure payment page; it brings the buyer back when done.
+        window.location.assign(order.checkoutUrl);
+        return;
+      }
       notify.success('Receipt submitted. Your order is waiting for approval.');
       navigate(`/checkout/success/${order.id}`);
     },
@@ -178,7 +199,7 @@ export default function CheckoutPage() {
         <PageHeader
           eyebrow="Secure checkout"
           title={`Checkout: ${pkg.name}`}
-          description="Send the payment yourself, then upload the receipt. Courses unlock after approval."
+          description="Pay online and your courses unlock straight away, or send the payment yourself and upload the receipt."
         />
       </Reveal>
 
@@ -221,7 +242,9 @@ export default function CheckoutPage() {
                       />
                       <span className="min-w-0">
                         <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                          {method.type === 'bank_transfer' ? (
+                          {method.type === 'gateway' ? (
+                            <CreditCard className="h-4 w-4 text-brand-500" aria-hidden="true" />
+                          ) : method.type === 'bank_transfer' ? (
                             <Landmark className="h-4 w-4 text-brand-500" aria-hidden="true" />
                           ) : (
                             <Smartphone className="h-4 w-4 text-brand-500" aria-hidden="true" />
@@ -240,6 +263,12 @@ export default function CheckoutPage() {
 
                 <AnimatePresence mode="wait" initial={false}>
                   <SlideFade key={paymentMethod}>
+                  {manualCopy === null ? (
+                    <InfoNote tone="info">
+                      You will go to a secure payment page to pay for this order. When you are done you come
+                      back here and your courses unlock straight away.
+                    </InfoNote>
+                  ) : (
                   <div className="space-y-4">
                     {!selectedMethod?.accountNumber && (
                       <InfoNote tone="warning">
@@ -303,6 +332,7 @@ export default function CheckoutPage() {
                       />
                     </FormField>
                   </div>
+                  )}
                   </SlideFade>
                 </AnimatePresence>
 
@@ -316,7 +346,7 @@ export default function CheckoutPage() {
                 </FormField>
 
                 <Button type="submit" size="lg" fullWidth loading={createOrder.isPending}>
-                  Submit receipt for {formatCurrency(pkg.price, pkg.currency)}
+                  {online ? 'Pay' : 'Submit receipt for'} {formatCurrency(pkg.price, pkg.currency)}{online ? ' online' : ''}
                 </Button>
               </form>
             )}

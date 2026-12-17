@@ -60,6 +60,7 @@ function loadDb(): MockDatabase {
         parsed.products ??= [];
         parsed.shopOrders ??= [];
         parsed.productReviews ??= [];
+        parsed.leads ??= [];
         parsed.kyc ??= defaults.kyc;
         parsed.adminRoles ??= defaults.adminRoles;
         parsed.staffRoles ??= defaults.staffRoles;
@@ -786,7 +787,54 @@ export async function mockRequest<T>(
     return settings as T;
   }
 
+  if (path === '/leads' && method === 'POST') {
+    if (!body?.whatsapp && !body?.email) fail('Please leave a WhatsApp number or an email so we can reach you.', 422);
+    db.leads.unshift({
+      id: crypto.randomUUID(), source: 'popup', name: String(body?.name ?? ''), age: body?.age ?? '', whatsapp: body?.whatsapp ?? '',
+      email: body?.email ?? '', profession: body?.profession ?? '', subject: '', message: body?.message ?? '', status: 'new',
+      staffNote: '', contactedAt: null, createdAt: new Date().toISOString(),
+    });
+    saveDb(db);
+    return { success: true, message: 'Thanks! Our team will contact you soon.' } as T;
+  }
+  if (path === '/admin/leads' && method === 'GET') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const term = String(params?.search ?? '').toLowerCase();
+    const wanted = String(params?.status ?? 'all');
+    const items = db.leads.filter(
+      (item) => (wanted === 'all' || item.status === wanted) && (!term || `${item.name} ${item.whatsapp} ${item.email}`.toLowerCase().includes(term)),
+    );
+    const counts = { new: 0, contacted: 0, interested: 0, enrolled: 0, not_interested: 0 };
+    for (const item of db.leads) counts[item.status] += 1;
+    return clone({ items, total: items.length, page: 1, pageSize: 20, counts }) as T;
+  }
+  const leadDesk = path.match(/^\/admin\/leads\/([^/]+)$/);
+  if (leadDesk) {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const index = db.leads.findIndex((item) => item.id === leadDesk[1]);
+    if (index < 0) fail('Lead not found.', 404);
+    if (method === 'DELETE') {
+      db.leads.splice(index, 1);
+      saveDb(db);
+      return { deleted: true } as T;
+    }
+    const lead = db.leads[index];
+    if (body?.status) {
+      lead.status = body.status;
+      if (body.status !== 'new' && !lead.contactedAt) lead.contactedAt = new Date().toISOString();
+    }
+    if (body?.staffNote !== undefined) lead.staffNote = body.staffNote;
+    saveDb(db);
+    return clone(lead) as T;
+  }
   if (path === '/contact' && method === 'POST') {
+    if (body?.name) {
+      db.leads.unshift({
+        id: crypto.randomUUID(), source: 'contact', name: body.name, age: '', whatsapp: '', email: body.email ?? '', profession: '',
+        subject: body.subject ?? '', message: body.message ?? '', status: 'new', staffNote: '', contactedAt: null, createdAt: new Date().toISOString(),
+      });
+      saveDb(db);
+    }
     return { success: true, message: 'Thanks! We will reply within two business days.' } as T;
   }
 

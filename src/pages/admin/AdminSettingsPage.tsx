@@ -269,7 +269,9 @@ export default function AdminSettingsPage() {
                         ['accountName', 'Account title'] as const,
                         ['accountNumber', field.type === 'bank_transfer' ? 'Account number or IBAN' : 'Mobile account number'] as const,
                       ]
-                    ).map(([name, label]) => (
+                    )
+                      .filter(() => field.type !== 'gateway')
+                      .map(([name, label]) => (
                       <FormField
                         key={name}
                         label={label}

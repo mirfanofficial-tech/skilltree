@@ -29,6 +29,7 @@ const ShopPage = lazy(() => import('@/pages/public/ShopPage'));
 const ProductPage = lazy(() => import('@/pages/public/ProductPage'));
 const OrderProductPage = lazy(() => import('@/pages/public/OrderProductPage'));
 const CartPage = lazy(() => import('@/pages/public/CartPage'));
+const PaymentReturnPage = lazy(() => import('@/pages/public/PaymentReturnPage'));
 const BuyNowPage = lazy(() => import('@/pages/public/BuyNowPage'));
 const TrackOrderPage = lazy(() => import('@/pages/public/TrackOrderPage'));
 const BlogsPage = lazy(() => import('@/pages/public/BlogsPage'));
@@ -71,6 +72,7 @@ const PayoutsPage = lazy(() => import('@/pages/affiliate/PayoutsPage'));
 
 const AdminKycPage = lazy(() => import('@/pages/admin/AdminKycPage'));
 const AdminProductsPage = lazy(() => import('@/pages/admin/AdminProductsPage'));
+const AdminLeadsPage = lazy(() => import('@/pages/admin/AdminLeadsPage'));
 const AdminProductOrdersPage = lazy(() => import('@/pages/admin/AdminProductOrdersPage'));
 const AdminShopReportsPage = lazy(() => import('@/pages/admin/AdminShopReportsPage'));
 const ProductOrderPrintPage = lazy(() => import('@/pages/admin/ProductOrderPrintPage'));
@@ -147,6 +149,7 @@ function AppRoutes() {
           <Route path="shop/:slug" element={<ProductPage />} />
           <Route path="shop/:slug/order" element={<BuyNowPage />} />
           <Route path="cart" element={<CartPage />} />
+          <Route path="payment/return/:kind/:ref" element={<PaymentReturnPage />} />
           <Route path="cart/checkout" element={<OrderProductPage />} />
           <Route path="track-order" element={<TrackOrderPage />} />
           <Route path="contact" element={<ContactPage />} />
@@ -291,6 +294,7 @@ function AppRoutes() {
           <Route path="courses/:id/edit" element={<CourseFormPage />} />
           <Route path="products" element={<AdminProductsPage />} />
           <Route path="product-orders" element={<AdminProductOrdersPage />} />
+          <Route path="leads" element={<AdminLeadsPage />} />
           <Route path="shop-reports" element={<AdminShopReportsPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />

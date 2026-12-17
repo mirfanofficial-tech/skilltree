@@ -31,17 +31,18 @@ from app.models.payment import Payment
 from app.models.product import Product
 from app.models.product_order import ProductOrder, ProductOrderItem, ProductReview
 from app.models.user import User
-from app.services import audit_service, commission_service, rank_service
+from app.services import audit_service, commission_service, rank_service, safepay_service
 
 router = APIRouter(prefix="/compat", tags=["frontend-compat"])
 
 MAX_RECEIPT_BYTES = 3 * 1024 * 1024
 MAX_LINES = 20
-STATUSES = ("pending", "confirmed", "shipped", "delivered", "rejected", "cancelled", "returned")
+# "unpaid" is an online payment that has been started and not yet completed.
+STATUSES = ("unpaid", "pending", "confirmed", "shipped", "delivered", "rejected", "cancelled", "returned")
 # action: the statuses it may start from, and the one it leads to.
 ACTIONS: dict[str, tuple[tuple[str, ...], str]] = {
     "confirm": (("pending",), "confirmed"),
-    "reject": (("pending",), "rejected"),
+    "reject": (("pending", "unpaid"), "rejected"),
     "ship": (("confirmed",), "shipped"),
     "deliver": (("shipped",), "delivered"),
     "cancel": (("confirmed",), "cancelled"),
@@ -71,8 +72,9 @@ class OrderIn(BaseModel):
     city: Annotated[str, _text(80, 2)]
     note: Annotated[str, _text(1000)] = ""
     paymentMethod: Annotated[str, _text(30, 1)]
-    paymentReference: Annotated[str, _text(160, 4)]
-    receipt: str = Field(max_length=MAX_RECEIPT_BYTES * 4 // 3 + 100)
+    # Not needed when paying online: the payment service confirms it.
+    paymentReference: Annotated[str, _text(160)] = ""
+    receipt: str = Field("", max_length=MAX_RECEIPT_BYTES * 4 // 3 + 100)
     affiliateCode: str | None = Field(None, max_length=40)
 
     @model_validator(mode="before")
@@ -325,17 +327,24 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
     platform = await frontend_settings(db)
     if not any(item["id"] == body.paymentMethod and item["enabled"] for item in platform["paymentMethods"]):
         raise ValidationError("This payment method is not available.")
+    online = body.paymentMethod == "gateway"
 
-    # One payment can pay for one thing only.
-    used = await db.scalar(
-        select(ProductOrder.id).where(
-            ProductOrder.payment_reference == body.paymentReference, ProductOrder.status != "rejected"
-        )
-    ) or await db.scalar(select(Payment.id).where(Payment.gateway_ref == body.paymentReference))
-    if used:
-        raise ConflictError("This payment reference has already been submitted.")
-
-    content, suffix = read_image(body.receipt, MAX_RECEIPT_BYTES, "Upload an image of your payment receipt.")
+    content, suffix = b"", ""
+    if online:
+        if not safepay_service.configured():
+            raise ValidationError("Online payment is not available right now.")
+    else:
+        if len(body.paymentReference) < 4:
+            raise ValidationError("Enter the transaction ID from your payment.")
+        # One payment can pay for one thing only.
+        used = await db.scalar(
+            select(ProductOrder.id).where(
+                ProductOrder.payment_reference == body.paymentReference, ProductOrder.status != "rejected"
+            )
+        ) or await db.scalar(select(Payment.id).where(Payment.gateway_ref == body.paymentReference))
+        if used:
+            raise ConflictError("This payment reference has already been submitted.")
+        content, suffix = read_image(body.receipt, MAX_RECEIPT_BYTES, "Upload an image of your payment receipt.")
     # Counted only now, so correcting a mistake on the form never locks a customer out.
     await rate_limiter.check(f"shop-order:phone:{phone_key}", 5, 3600)
     affiliate, self_referral = await _referrer(db, body.affiliateCode, phone_key, body.email)
@@ -347,14 +356,27 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
     # One parcel, so one delivery charge: the highest of the products' fees.
     delivery = max(product.delivery_fee for product, _ in lines)
 
-    receipt_file = f"{uuid4().hex}.{suffix}"
+    number = await _number(db)
+    total = goods + delivery
+    payment_reference, checkout_url = body.paymentReference, ""
+    if online:
+        # Started before anything is saved, so a failure leaves no half-made order behind.
+        payment_reference, checkout_url = await safepay_service.start_payment(
+            reference=f"shop:{number}",
+            amount=total,
+            currency=platform["currency"],
+            return_path=f"/payment/return/shop/{number}",
+            cancel_path=f"/track-order?order={number}",
+        )
+
+    receipt_file = "" if online else f"{uuid4().hex}.{suffix}"
     row = ProductOrder(
-        number=await _number(db),
+        number=number,
         product_name=_summary([product.name for product, _ in lines]),
         quantity=sum(quantity for _, quantity in lines),
         goods_total=goods,
         delivery_fee=delivery,
-        total=goods + delivery,
+        total=total,
         currency=platform["currency"],
         customer_name=body.name,
         phone=body.phone,
@@ -364,9 +386,10 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
         city=body.city,
         note=body.note,
         payment_method=body.paymentMethod,
-        payment_reference=body.paymentReference,
+        payment_reference=payment_reference,
         receipt_file=receipt_file,
-        receipt_hash=hashlib.sha256(content).hexdigest(),
+        receipt_hash="" if online else hashlib.sha256(content).hexdigest(),
+        status="unpaid" if online else "pending",
         self_referral=self_referral,
         affiliate_id=affiliate.id if affiliate else None,
         commission_amount=sum(earned, Decimal("0.00")),
@@ -381,12 +404,13 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
             for (product, quantity), amount in zip(lines, earned, strict=True)
         ],
     )
-    _receipts().mkdir(parents=True, exist_ok=True)
-    (_receipts() / receipt_file).write_bytes(content)
+    if not online:
+        _receipts().mkdir(parents=True, exist_ok=True)
+        (_receipts() / receipt_file).write_bytes(content)
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    return _tracked(row)
+    return {**_tracked(row), "checkoutUrl": checkout_url} if online else _tracked(row)
 
 
 @router.post("/shop-orders/track")
@@ -465,6 +489,67 @@ async def admin_receipt(order_id: str, admin: User = Depends(require_admin), db:
     return {"image": f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"}
 
 
+async def _take_stock(db: AsyncSession, row: ProductOrder) -> None:
+    """Take the order's items out of stock, or refuse if any is gone or short."""
+    products = await _locked_products(db, row)
+    for line in row.items:
+        product = products.get(line.product_id) if line.product_id else None
+        if product is None:
+            raise ConflictError(f"{line.product_name} has been deleted. Reject the order and refund the customer.")
+        if product.stock < line.quantity:
+            raise ConflictError(f"Only {product.stock} of {line.product_name} in stock. Add stock or reject the order.")
+    for line in row.items:
+        products[line.product_id].stock -= line.quantity
+
+
+async def settle_online_payment(db: AsyncSession, order_id: UUID) -> ProductOrder:
+    """An online payment arrived: confirm the order as an admin would after checking a receipt.
+
+    Safe to call more than once. If an item ran out while the buyer was paying, the order is
+    left for the admin to deal with (refund or restock) instead of being confirmed.
+    """
+    row = await db.scalar(select(ProductOrder).where(ProductOrder.id == order_id).with_for_update())
+    if row is None:
+        raise NotFoundError("Order not found.")
+    if row.status != "unpaid":
+        return row
+    try:
+        await _take_stock(db, row)
+    except ConflictError:
+        row.status = "pending"
+        row.status_note = "We received your payment, but an item ran out of stock. We will contact you about it."
+        await db.commit()
+        return row
+    row.status = "confirmed"
+    row.confirmed_at = datetime.now(UTC)
+    await db.flush()
+    await commission_service.create_for_product_order(db, row)
+    if row.affiliate_id is not None:
+        await rank_service.recalculate_for_affiliate(db, row.affiliate_id)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+@router.post("/shop-orders/pay")
+async def pay_again(body: TrackIn, request: Request, db: AsyncSession = Depends(get_db)):
+    """A fresh payment link for an order whose online payment was not finished."""
+    await rate_limiter.check(f"shop-pay:ip:{client_ip(request)}", 20, 600)
+    row = await db.scalar(
+        select(ProductOrder).where(
+            ProductOrder.number == body.orderNumber.upper(), ProductOrder.phone_key == _phone_key(body.phone)
+        )
+    )
+    if row is None:
+        raise NotFoundError("No order matches that number and phone.")
+    if row.status != "unpaid":
+        raise ConflictError("This order is not waiting for payment.")
+    url = await safepay_service.checkout_url(
+        row.payment_reference, f"shop:{row.number}", f"/payment/return/shop/{row.number}", f"/track-order?order={row.number}"
+    )
+    return {"checkoutUrl": url}
+
+
 @router.post("/admin/product-orders/{order_id}/status")
 async def change_status(
     order_id: str,
@@ -481,19 +566,7 @@ async def change_status(
 
     now = datetime.now(UTC)
     if body.action == "confirm":
-        products = await _locked_products(db, row)
-        for line in row.items:
-            product = products.get(line.product_id) if line.product_id else None
-            if product is None:
-                raise ConflictError(
-                    f"{line.product_name} has been deleted. Reject the order and refund the customer."
-                )
-            if product.stock < line.quantity:
-                raise ConflictError(
-                    f"Only {product.stock} of {line.product_name} in stock. Add stock or reject the order."
-                )
-        for line in row.items:
-            products[line.product_id].stock -= line.quantity
+        await _take_stock(db, row)
         row.confirmed_at = now
     elif body.action == "ship":
         row.shipped_at = now

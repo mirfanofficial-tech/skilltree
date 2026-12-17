@@ -33,6 +33,17 @@ class Settings(BaseSettings):
     REFUND_DAYS: int = 7
     MIN_PAYOUT: float = 50.0
 
+    # Safepay (https://getsafepay.com), a Pakistani payment gateway open to individuals.
+    # Online payment is offered at checkout only when the keys below are set.
+    SAFEPAY_ENV: str = "sandbox"  # "sandbox" for testing, "production" for real money
+    SAFEPAY_API_KEY: str = ""
+    SAFEPAY_SECRET_KEY: str = ""
+    # The shared secret of the webhook endpoint, from the Safepay dashboard.
+    SAFEPAY_WEBHOOK_SECRET: str = ""
+    SAFEPAY_INTENT: str = "CYBERSOURCE"
+    # The public address of this site, where Safepay sends the buyer back to.
+    SITE_URL: str = ""
+
     # Manual payment destinations shown at checkout. Leave blank to hide them.
     JAZZCASH_ACCOUNT_NAME: str = "SofSkills"
     JAZZCASH_NUMBER: str = ""

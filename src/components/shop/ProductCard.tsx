@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Flame, Truck } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import { AddToCart } from '@/components/shop/AddToCart';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { StarRating } from '@/components/shop/StarRating';
@@ -48,11 +48,6 @@ export function ProductCard({ product }: { product: Product }) {
             </span>
           )}
         </span>
-        {product.deliveryFee === 0 && !out && (
-          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-brand-800 shadow dark:bg-ink-950/90 dark:text-brand-200">
-            <Truck className="h-3 w-3" aria-hidden="true" /> Free delivery
-          </span>
-        )}
         {out && (
           <span className="absolute inset-0 flex items-center justify-center bg-white/65 backdrop-blur-[1px] dark:bg-ink-950/65">
             <span className="rounded-full bg-ink-950 px-4 py-1.5 text-sm font-semibold text-white">Out of stock</span>
@@ -80,9 +75,6 @@ export function ProductCard({ product }: { product: Product }) {
             <p className="pb-0.5 text-xs font-medium text-ink-500 dark:text-ink-400">{product.sold.toLocaleString()} sold</p>
           )}
         </div>
-        <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">
-          {product.deliveryFee > 0 ? `+ ${formatCurrency(product.deliveryFee, currency)} delivery` : 'No delivery charge'}
-        </p>
 
         <div className="mt-auto pt-4">
           <AddToCart product={product} size="sm" compact />

@@ -1,4 +1,4 @@
-/** Check out the cart without an account: delivery details, payment, then the receipt. */
+/** Check out the cart without an account: delivery details, then pay online or send the receipt. */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -24,15 +24,16 @@ import { notify } from '@/utils/toast';
 const EMPTY = { name: '', phone: '', email: '', address: '', city: '', note: '', paymentReference: '' };
 type Fields = typeof EMPTY;
 
-function validate(fields: Fields, receipt: string): Record<string, string> {
+function validate(fields: Fields, receipt: string, online: boolean): Record<string, string> {
   const errors: Record<string, string> = {};
   if (fields.name.trim().length < 2) errors.name = 'Enter your name.';
   if (fields.phone.replace(/\D/g, '').length < 7) errors.phone = 'Enter a phone number we can reach you on.';
   if (fields.email.trim() && !/^\S+@\S+\.\S+$/.test(fields.email.trim())) errors.email = 'Check the email address.';
   if (fields.address.trim().length < 8) errors.address = 'Enter your full delivery address.';
   if (fields.city.trim().length < 2) errors.city = 'Enter your city.';
-  if (fields.paymentReference.trim().length < 4) errors.paymentReference = 'Enter the transaction ID from your payment.';
-  if (!receipt) errors.receipt = 'Attach an image of your payment receipt.';
+  // Paying online needs no receipt: the payment service confirms it.
+  if (!online && fields.paymentReference.trim().length < 4) errors.paymentReference = 'Enter the transaction ID from your payment.';
+  if (!online && !receipt) errors.receipt = 'Attach an image of your payment receipt.';
   return errors;
 }
 
@@ -49,10 +50,12 @@ export default function OrderProductPage() {
 
   const place = useMutation({
     mutationFn: shopOrderService.place,
-    onSuccess: () => {
+    onSuccess: (order) => {
       cart.clear();
       void queryClient.invalidateQueries({ queryKey: ['products'] });
-      window.scrollTo({ top: 0 });
+      // On to the secure payment page; it brings the buyer back when done.
+      if (order.checkoutUrl) window.location.assign(order.checkoutUrl);
+      else window.scrollTo({ top: 0 });
     },
     onError: (error) => {
       captcha.reset();
@@ -65,6 +68,7 @@ export default function OrderProductPage() {
   if (cartLoading || settingsQuery.isLoading) return <PageLoading label="Preparing your order…" />;
   const settings = settingsQuery.data;
 
+  if (place.data?.checkoutUrl) return <PageLoading label="Taking you to the payment page…" />;
   if (place.data) {
     const order = place.data;
     return (
@@ -120,8 +124,9 @@ export default function OrderProductPage() {
     );
   }
 
-  const methods = settings.paymentMethods.filter((item) => item.type !== 'gateway');
+  const methods = settings.paymentMethods;
   const selected = methods.find((item) => item.id === method) ?? methods[0];
+  const online = selected?.type === 'gateway';
   const money = (value: number) => formatCurrency(value, settings.currency);
 
   const set = (key: keyof Fields, value: string) => {
@@ -131,7 +136,7 @@ export default function OrderProductPage() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const found = validate(fields, receipt);
+    const found = validate(fields, receipt, online);
     setErrors(found);
     if (Object.keys(found).length) {
       notify.error('Please check the highlighted fields.');
@@ -145,7 +150,8 @@ export default function OrderProductPage() {
       ...fields,
       items: items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
       paymentMethod: selected.id,
-      receipt,
+      receipt: online ? undefined : receipt,
+      paymentReference: online ? undefined : fields.paymentReference,
       affiliateCode: getRefCookie(),
       captchaToken: captcha.token || undefined,
     });
@@ -163,7 +169,7 @@ export default function OrderProductPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to cart
       </Link>
       <div className="mt-4">
-        <PageHeader eyebrow="Checkout" title="Place your order" description="Pay first, then upload the receipt. No account needed." />
+        <PageHeader eyebrow="Checkout" title="Place your order" description="Pay online, or pay first and upload the receipt. No account needed." />
       </div>
 
       {methods.length === 0 ? (
@@ -196,7 +202,7 @@ export default function OrderProductPage() {
             </Card>
 
             <Card>
-              <CardHeader title="Payment" description="Send the total to one of these, then attach the receipt." />
+              <CardHeader title="Payment" description="Pay online, or send the total to one of the accounts and attach the receipt." />
               <CardBody className="space-y-4">
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Payment method">
                   {methods.map((item) => (
@@ -217,6 +223,12 @@ export default function OrderProductPage() {
                     </button>
                   ))}
                 </div>
+                {online ? (
+                  <InfoNote tone="info">
+                    You will go to a secure payment page to pay {money(total)}. Your order is confirmed as soon as the payment arrives.
+                  </InfoNote>
+                ) : (
+                  <>
                 {selected.accountNumber ? (
                   <dl className="space-y-1 rounded-xl bg-ink-100/60 p-3 text-sm dark:bg-ink-800/50">
                     {[
@@ -248,6 +260,8 @@ export default function OrderProductPage() {
                     error={errors.receipt}
                   />
                 </FormField>
+                  </>
+                )}
               </CardBody>
             </Card>
           </div>
@@ -302,7 +316,7 @@ export default function OrderProductPage() {
               </dl>
               {captcha.widget}
               <Button type="submit" size="lg" fullWidth loading={place.isPending}>
-                Place order
+                {online ? `Pay ${money(total)} online` : 'Place order'}
               </Button>
               <p className="text-xs text-ink-500">
                 We use your details to deliver this order. See our <Link to="/privacy" className="underline">privacy policy</Link>.

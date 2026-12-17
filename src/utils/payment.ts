@@ -2,7 +2,7 @@ import type { PaymentMethodType } from '@/types';
 import { titleCase } from '@/utils/format';
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
-  gateway: 'Card / instant gateway',
+  gateway: 'Pay online',
   jazzcash: 'JazzCash',
   easypaisa: 'EasyPaisa',
   bank_transfer: 'Bank account',
@@ -10,7 +10,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
 
 /** Compact labels for tables and badges. */
 export const PAYMENT_METHOD_SHORT_LABELS: Record<PaymentMethodType, string> = {
-  gateway: 'Card gateway',
+  gateway: 'Online',
   jazzcash: 'JazzCash',
   easypaisa: 'EasyPaisa',
   bank_transfer: 'Bank account',

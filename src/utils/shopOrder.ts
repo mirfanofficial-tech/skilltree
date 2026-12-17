@@ -3,6 +3,7 @@ import type { ShopOrderStatus, TrackedOrder } from '@/types';
 import { formatCurrency } from './format';
 
 export const ORDER_STATUS: Record<ShopOrderStatus, { label: string; badge: BadgeVariant }> = {
+  unpaid: { label: 'Waiting for payment', badge: 'neutral' },
   pending: { label: 'Checking payment', badge: 'warning' },
   confirmed: { label: 'Confirmed', badge: 'info' },
   shipped: { label: 'Shipped', badge: 'brand' },

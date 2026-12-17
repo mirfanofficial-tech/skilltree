@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowLeft, Check, Film, Play, RotateCcw, ShoppingCart, Truck } from 'lucide-react';
+import { ArrowLeft, Check, Film, Play, RotateCcw, ShoppingCart } from 'lucide-react';
 import { useAddToCart } from '@/components/shop/AddToCart';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { QuantityStepper } from '@/components/shop/QuantityStepper';
@@ -106,10 +106,6 @@ export default function ProductPage() {
             {product.sold > 0 && <span className="text-sm text-ink-500">{product.sold.toLocaleString()} sold</span>}
           </div>
           <p className="mt-4 text-3xl font-bold text-ink-950 dark:text-white">{formatCurrency(product.price, currency)}</p>
-          <p className="mt-2 flex items-center gap-2 text-sm text-ink-600 dark:text-ink-300">
-            <Truck className="h-4 w-4" aria-hidden="true" />
-            {product.deliveryFee > 0 ? `Delivery ${formatCurrency(product.deliveryFee, currency)} per order` : 'Free delivery'}
-          </p>
           <div className="mt-3">
             {product.stock === 0 ? (
               <Badge variant="danger">Out of stock</Badge>

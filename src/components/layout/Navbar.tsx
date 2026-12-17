@@ -27,12 +27,12 @@ import { notify } from '@/utils/toast';
 
 const publicLinks = [
   { to: '/', label: 'Home', end: true },
+  { to: '/courses', label: 'Courses' },
   { to: '/packages', label: 'Packages' },
   { to: '/shop', label: 'Shop' },
   { to: '/about', label: 'About' },
   { to: '/reviews', label: 'Reviews' },
   { to: '/blogs', label: 'Blog' },
-  { to: '/courses', label: 'Courses' },
   { to: '/contact', label: 'Contact' },
 ];
 

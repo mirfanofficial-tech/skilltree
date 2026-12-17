@@ -31,6 +31,7 @@ SECTIONS: dict[str, tuple[str, ...]] = {
     "content": VIEW_MANAGE,
     "products": VIEW_MANAGE,
     "product_orders": VIEW_MANAGE,
+    "leads": VIEW_MANAGE,
     "settings": VIEW_MANAGE,
     "audit": VIEW_ONLY,
 }
@@ -63,6 +64,7 @@ PATH_SECTIONS: dict[str, str] = {
     "team": "content",
     "faqs": "content",
     "community": "content",
+    "leads": "leads",
     "settings": "settings",
     "audit-logs": "audit",
 }

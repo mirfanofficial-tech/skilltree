@@ -35,6 +35,24 @@ SEED_ON_START=true docker compose up -d   # creates the starting data once
 docker compose up -d                      # restarts the API with seeding off
 ```
 
+## Online payment (Safepay)
+
+Optional. Without these keys the checkout only offers the manual methods
+(receipt upload). Add them to the same `.env`, then `docker compose up -d`:
+
+| Variable | Notes |
+| --- | --- |
+| `SAFEPAY_ENV` | `sandbox` for testing, `production` once Safepay approves the account |
+| `SAFEPAY_API_KEY` | public key from the Safepay dashboard |
+| `SAFEPAY_SECRET_KEY` | secret key, never commit it |
+| `SAFEPAY_WEBHOOK_SECRET` | shared secret of the webhook endpoint |
+| `SITE_URL` | `https://skilltree.sofnexa.online` (where buyers return to) |
+
+In the Safepay dashboard add a webhook endpoint pointing to
+`https://skilltree.sofnexa.online/api/v1/compat/payments/safepay/webhook`
+for the payment-succeeded event. Orders are also confirmed when the buyer
+returns to the site, so a missed webhook does not lose a payment.
+
 ## Updates
 
 Send new images as above, then run `docker compose up -d`. Database migrations

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { errorMessage } from '@/services/errors';
+import { notify } from '@/utils/toast';
 import { FormField, Input, Textarea } from '@/components/ui/FormField';
 
 export interface StartPopupData {
@@ -15,7 +17,7 @@ interface StartPopupProps {
   /** Controlled open state from parent */
   open?: boolean;
   /** Called when the form is submitted */
-  onSubmit: (data: StartPopupData) => void;
+  onSubmit: (data: StartPopupData) => Promise<void>;
   /** Called when the user closes the popup */
   onClose: () => void;
 }
@@ -32,18 +34,28 @@ const emptyForm: StartPopupData = {
 export function StartPopup({ open = true, onSubmit, onClose }: StartPopupProps) {
   const [form, setForm] = useState<StartPopupData>(emptyForm);
   const [touched, setTouched] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const update = (field: keyof StartPopupData) => (event: { target: { value: string } }) =>
     setForm((current) => ({ ...current, [field]: event.target.value }));
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const phoneMissing = form.whatsapp.replace(/\D/g, '').length < 7;
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setTouched(true);
-    if (!form.name.trim()) return;
-    onSubmit({ ...form, name: form.name.trim() });
-    setForm(emptyForm);
-    setTouched(false);
-    onClose();
+    if (!form.name.trim() || phoneMissing) return;
+    setSending(true);
+    try {
+      await onSubmit({ ...form, name: form.name.trim() });
+      setForm(emptyForm);
+      setTouched(false);
+      onClose();
+    } catch (error) {
+      notify.error(errorMessage(error));
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -87,7 +99,7 @@ export function StartPopup({ open = true, onSubmit, onClose }: StartPopupProps) 
               onChange={update('age')}
             />
           </FormField>
-          <FormField label="WhatsApp number" htmlFor="start-whatsapp">
+          <FormField label="WhatsApp number" htmlFor="start-whatsapp" required>
             <Input
               id="start-whatsapp"
               type="tel"
@@ -97,7 +109,15 @@ export function StartPopup({ open = true, onSubmit, onClose }: StartPopupProps) 
               placeholder="+92 300 1234567"
               value={form.whatsapp}
               onChange={update('whatsapp')}
+              aria-invalid={touched && phoneMissing}
+              aria-describedby={touched && phoneMissing ? 'start-whatsapp-error' : undefined}
+              required
             />
+            {touched && phoneMissing && (
+              <p id="start-whatsapp-error" role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                Please enter the number our team can reach you on.
+              </p>
+            )}
           </FormField>
           <FormField label="Current profession" htmlFor="start-profession">
             <Input
@@ -124,7 +144,7 @@ export function StartPopup({ open = true, onSubmit, onClose }: StartPopupProps) 
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Close
           </Button>
-          <Button type="submit" variant="primary" size="sm">
+          <Button type="submit" variant="primary" size="sm" loading={sending}>
             Get started
           </Button>
         </div>

@@ -12,7 +12,8 @@ DEFAULTS: dict[str, Any] = {
     "default_commission_rate": float(settings.DEFAULT_COMMISSION_RATE),
     "refund_days": settings.REFUND_DAYS,
     "min_payout": float(settings.MIN_PAYOUT),
-    "enabled_payment_methods": list(DEFAULT_PAYMENT_METHODS),
+    # Online payment only appears once the server has its Safepay keys, whatever this says.
+    "enabled_payment_methods": ["gateway", *DEFAULT_PAYMENT_METHODS],
 }
 
 

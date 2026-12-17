@@ -1,8 +1,8 @@
 """Canonical payment-method definitions shared across the API and services.
 
-Buyers pay outside the platform and upload a receipt; the order stays pending
-until an admin approves it. ``gateway`` is no longer offered at checkout and is
-kept only so that older orders and the signed webhook still read correctly.  Keeping the list here avoids the method names drifting between checkout,
+Buyers either pay online through the payment gateway (Safepay), which confirms the
+order by itself, or pay outside the platform and upload a receipt, when the order
+stays pending until an admin approves it.  Keeping the list here avoids the method names drifting between checkout,
 settings, seed data and the admin approval path.
 """
 
@@ -16,14 +16,14 @@ PAYMENT_METHODS: frozenset[str] = MANUAL_PAYMENT_METHODS | {GATEWAY_METHOD}
 DEFAULT_PAYMENT_METHODS: tuple[str, ...] = ("jazzcash", "easypaisa", "bank_transfer")
 
 PAYMENT_METHOD_LABELS: dict[str, str] = {
-    "gateway": "Card / instant gateway",
+    "gateway": "Pay online",
     "jazzcash": "JazzCash",
     "easypaisa": "EasyPaisa",
     "bank_transfer": "Bank account",
 }
 
 PAYMENT_METHOD_DESCRIPTIONS: dict[str, str] = {
-    "gateway": "Immediate confirmation and instant course access.",
+    "gateway": "Pay on the secure payment page. Your order is confirmed straight away.",
     "jazzcash": "Send to our JazzCash wallet, then submit the transaction ID and screenshot.",
     "easypaisa": "Send to our EasyPaisa wallet, then submit the transaction ID and screenshot.",
     "bank_transfer": "Transfer to our bank account, then upload the deposit slip or screenshot.",
