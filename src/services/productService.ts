@@ -1,10 +1,24 @@
-import type { AdminProduct, Product, ProductCategory, ProductImage, ProductInput } from '@/types';
+import type {
+  AdminProduct,
+  AdminProductReview,
+  AdminProductReviewPage,
+  Product,
+  ProductCategory,
+  ProductImage,
+  ProductInput,
+  ProductReview,
+} from '@/types';
 import { api } from './apiClient';
 
 export const productService = {
   /** Products on sale, newest first. */
   list: () => api.get<Product[]>('/products'),
   bySlug: (slug: string) => api.get<Product>(`/products/${encodeURIComponent(slug)}`),
+  reviews: (slug: string) => api.get<ProductReview[]>(`/products/${encodeURIComponent(slug)}/reviews`),
+  adminReviews: (page: number) => api.get<AdminProductReviewPage>('/admin/product-reviews', { page, pageSize: 20 }),
+  hideReview: (id: string, hidden: boolean) =>
+    api.post<Pick<AdminProductReview, 'id' | 'isHidden'>>(`/admin/product-reviews/${id}/hide`, { hidden }),
+  removeReview: (id: string) => api.delete<{ deleted: boolean }>(`/admin/product-reviews/${id}`),
   adminList: () => api.get<AdminProduct[]>('/admin/products'),
   create: (input: ProductInput) => api.post<AdminProduct>('/admin/products', input),
   update: (id: string, input: ProductInput) => api.put<AdminProduct>(`/admin/products/${id}`, input),

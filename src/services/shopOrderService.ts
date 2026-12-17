@@ -1,4 +1,5 @@
 import type {
+  ReviewInput,
   ShopOrder,
   ShopOrderAction,
   ShopOrderInput,
@@ -10,6 +11,7 @@ import { api } from './apiClient';
 
 export const shopOrderService = {
   place: (input: ShopOrderInput) => api.post<TrackedOrder>('/shop-orders', input),
+  review: (input: ReviewInput) => api.post<{ id: string }>('/shop-orders/review', input),
   track: (orderNumber: string, phone: string) =>
     api.post<TrackedOrder>('/shop-orders/track', { orderNumber, phone }),
   report: (days: number) => api.get<ShopReport>('/admin/shop-reports', { days }),

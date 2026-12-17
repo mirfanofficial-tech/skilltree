@@ -13,7 +13,7 @@ from app.models.package import Package, PackageCourse
 from app.models.payment import Payment, PaymentStatus, payment_status_enum
 from app.models.payout import PayoutRequest, PayoutStatus, payout_status_enum
 from app.models.product import Product, ProductCategory
-from app.models.product_order import ProductOrder
+from app.models.product_order import ProductOrder, ProductOrderItem, ProductReview
 from app.models.rank import RankTier
 from app.models.referral_click import ReferralClick
 from app.models.setting import Setting
@@ -45,6 +45,8 @@ __all__ = [
     "Product",
     "ProductCategory",
     "ProductOrder",
+    "ProductOrderItem",
+    "ProductReview",
     "RankTier",
     "ReferralClick",
     "Setting",

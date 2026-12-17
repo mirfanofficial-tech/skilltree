@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { MediaEditor } from '@/components/shop/MediaEditor';
 import { ProductCategories } from '@/components/shop/ProductCategories';
+import { ProductReviewsDesk } from '@/components/shop/ProductReviewsDesk';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { StatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -84,7 +85,7 @@ export default function AdminProductsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState({ image: false, video: false });
   const uploading = busy.image || busy.video;
-  const [tab, setTab] = useState<'products' | 'categories'>('products');
+  const [tab, setTab] = useState<'products' | 'categories' | 'reviews'>('products');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [newCategory, setNewCategory] = useState('');
@@ -271,10 +272,13 @@ export default function AdminProductsPage() {
         tabs={[
           { id: 'products', label: 'Products', count: products.length },
           { id: 'categories', label: 'Categories', count: categories.length },
+          { id: 'reviews', label: 'Reviews' },
         ]}
       />
 
-      {tab === 'categories' ? (
+      {tab === 'reviews' ? (
+        <ProductReviewsDesk />
+      ) : tab === 'categories' ? (
         <ProductCategories />
       ) : (
         <Card>

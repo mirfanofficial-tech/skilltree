@@ -453,7 +453,52 @@ export interface Product {
   stock: number;
   images: ProductImage[];
   videos: ProductImage[];
+  /** Units sold in confirmed orders. */
+  sold: number;
+  /** Average stars from 1 to 5, or 0 when nobody has rated it. */
+  rating: number;
+  reviewCount: number;
   createdAt: string;
+}
+
+export interface ProductReview {
+  id: string;
+  reviewer: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface AdminProductReview extends ProductReview {
+  isHidden: boolean;
+  productName: string;
+  orderNumber: string;
+}
+
+export interface AdminProductReviewPage {
+  items: AdminProductReview[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ReviewInput {
+  orderNumber: string;
+  phone: string;
+  productId: string;
+  rating: number;
+  comment: string;
+}
+
+/** One product in an order. */
+export interface OrderLine {
+  /** Null when the product has since been deleted. */
+  productId: string | null;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  /** The buyer has already rated it from this order. */
+  reviewed: boolean;
 }
 
 export interface AdminProduct extends Product {
@@ -478,6 +523,8 @@ export interface TrackedOrder {
   statusNote: string;
   productName: string;
   quantity: number;
+  items: OrderLine[];
+  goodsTotal: number;
   deliveryFee: number;
   total: number;
   currency: string;
@@ -493,7 +540,6 @@ export interface TrackedOrder {
 
 export interface ShopOrder extends TrackedOrder {
   id: string;
-  unitPrice: number;
   customerName: string;
   phone: string;
   email: string;
@@ -539,8 +585,7 @@ export interface ShopOrderPage {
 }
 
 export interface ShopOrderInput {
-  productId: string;
-  quantity: number;
+  items: Array<{ productId: string; quantity: number }>;
   name: string;
   phone: string;
   email: string;
@@ -579,6 +624,7 @@ export interface AffiliateSale {
   reason: string;
   productName: string;
   quantity: number;
+  items: Array<{ name: string; quantity: number }>;
   amount: number;
   currency: string;
   customerName: string;
@@ -617,5 +663,5 @@ export interface ProductCategory {
 
 export type ProductInput = Omit<
   AdminProduct,
-  'id' | 'slug' | 'createdAt' | 'category' | 'categoryOrder' | 'images' | 'videos'
+  'id' | 'slug' | 'createdAt' | 'category' | 'categoryOrder' | 'images' | 'videos' | 'sold' | 'rating' | 'reviewCount'
 > & { images: string[]; videos: string[] };

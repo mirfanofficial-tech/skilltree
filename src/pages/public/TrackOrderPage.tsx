@@ -1,27 +1,93 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { OrderTimeline } from '@/components/shop/OrderTimeline';
+import { StarInput } from '@/components/shop/StarRating';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
-import { FormField, Input } from '@/components/ui/FormField';
+import { FormField, Input, Textarea } from '@/components/ui/FormField';
 import { InfoNote, PageHeader } from '@/components/ui/Misc';
 import { errorMessage } from '@/services/errors';
 import { shopOrderService } from '@/services/shopOrderService';
+import type { OrderLine } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { ORDER_STATUS } from '@/utils/shopOrder';
+import { notify } from '@/utils/toast';
+
+/** Rate one product of a delivered order. */
+function ReviewForm({
+  line,
+  orderNumber,
+  phone,
+  onDone,
+}: {
+  line: OrderLine;
+  orderNumber: string;
+  phone: string;
+  onDone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const send = useMutation({
+    mutationFn: () =>
+      shopOrderService.review({ orderNumber, phone, productId: line.productId ?? '', rating, comment: comment.trim() }),
+    onSuccess: () => {
+      notify.success('Thank you for your review.');
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      onDone();
+    },
+    onError: (error) => notify.error(errorMessage(error)),
+  });
+
+  if (!line.productId) return null;
+  if (line.reviewed) return <span className="text-xs font-medium text-brand-700">Reviewed, thank you</span>;
+  if (!open) {
+    return (
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+        Rate this product
+      </Button>
+    );
+  }
+  return (
+    <div className="mt-2 w-full space-y-3 rounded-2xl bg-ink-100/60 p-3 dark:bg-ink-800/50">
+      <StarInput value={rating} onChange={setRating} label={`Your rating for ${line.name}`} />
+      <Textarea
+        rows={3}
+        maxLength={1000}
+        value={comment}
+        onChange={(event) => setComment(event.target.value)}
+        placeholder="What did you think? (optional)"
+        aria-label={`Your review of ${line.name}`}
+      />
+      <div className="flex gap-2">
+        <Button type="button" size="sm" disabled={rating === 0} loading={send.isPending} onClick={() => send.mutate()}>
+          Send review
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export default function TrackOrderPage() {
   const [params] = useSearchParams();
   const [number, setNumber] = useState(params.get('order') ?? '');
   const [phone, setPhone] = useState('');
-  const track = useMutation({ mutationFn: () => shopOrderService.track(number.trim(), phone.trim()) });
+  const track = useMutation({
+    mutationFn: (entered: { number: string; phone: string }) => shopOrderService.track(entered.number, entered.phone),
+  });
   const order = track.data;
+  // The details the order was found with, which the review must send too.
+  const found = track.variables;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (number.trim() && phone.trim()) track.mutate();
+    if (number.trim() && phone.trim()) track.mutate({ number: number.trim(), phone: phone.trim() });
   };
 
   return (
@@ -52,12 +118,32 @@ export default function TrackOrderPage() {
 
       {order && !track.isError && (
         <Card className="mt-6">
-          <CardHeader title={order.number} description={`${order.productName} × ${order.quantity}`} />
+          <CardHeader title={order.number} description={`${order.quantity} ${order.quantity === 1 ? 'item' : 'items'}`} />
           <CardBody className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Badge variant={ORDER_STATUS[order.status].badge}>{ORDER_STATUS[order.status].label}</Badge>
               <p className="font-bold">{formatCurrency(order.total, order.currency)}</p>
             </div>
+            <ul className="divide-y divide-ink-100 rounded-2xl border border-ink-200/70 dark:divide-ink-800 dark:border-ink-800">
+              {order.items.map((line) => (
+                <li key={line.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">{line.name}</p>
+                    <p className="text-xs text-ink-500">
+                      {line.quantity} × {formatCurrency(line.unitPrice, order.currency)}
+                    </p>
+                  </div>
+                  {order.status === 'delivered' && found && (
+                    <ReviewForm
+                      line={line}
+                      orderNumber={order.number}
+                      phone={found.phone}
+                      onDone={() => track.mutate(found)}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
             {order.statusNote && <InfoNote tone="warning">{order.statusNote}</InfoNote>}
             {order.courier || order.trackingNumber ? (
               <p className="text-sm text-ink-600 dark:text-ink-300">

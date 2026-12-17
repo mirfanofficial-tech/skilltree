@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,13 +29,14 @@ from app.db.session import get_db
 from app.models.affiliate import Affiliate, AffiliateStatus
 from app.models.payment import Payment
 from app.models.product import Product
-from app.models.product_order import ProductOrder
+from app.models.product_order import ProductOrder, ProductOrderItem, ProductReview
 from app.models.user import User
 from app.services import audit_service, commission_service, rank_service
 
 router = APIRouter(prefix="/compat", tags=["frontend-compat"])
 
 MAX_RECEIPT_BYTES = 3 * 1024 * 1024
+MAX_LINES = 20
 STATUSES = ("pending", "confirmed", "shipped", "delivered", "rejected", "cancelled", "returned")
 # action: the statuses it may start from, and the one it leads to.
 ACTIONS: dict[str, tuple[tuple[str, ...], str]] = {
@@ -52,11 +53,17 @@ def _text(max_length: int, min_length: int = 0) -> Any:
     return StringConstraints(strip_whitespace=True, min_length=min_length, max_length=max_length)
 
 
-class OrderIn(BaseModel):
+class ItemIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     productId: UUID
     quantity: int = Field(ge=1, le=50)
+
+
+class OrderIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[ItemIn] = Field(min_length=1, max_length=MAX_LINES)
     name: Annotated[str, _text(120, 2)]
     phone: Annotated[str, _text(32, 7)]
     email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=255, pattern=r"^$|^\S+@\S+\.\S+$")] = ""
@@ -67,6 +74,14 @@ class OrderIn(BaseModel):
     paymentReference: Annotated[str, _text(160, 4)]
     receipt: str = Field(max_length=MAX_RECEIPT_BYTES * 4 // 3 + 100)
     affiliateCode: str | None = Field(None, max_length=40)
+
+    @model_validator(mode="before")
+    @classmethod
+    def single_product(cls, data: Any) -> Any:
+        """Links and apps from before the cart sent one product and a quantity."""
+        if isinstance(data, dict) and "items" not in data and "productId" in data:
+            return {**data, "items": [{"productId": data["productId"], "quantity": data.get("quantity", 1)}]}
+        return data
 
 
 class TrackIn(BaseModel):
@@ -97,7 +112,26 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
-def _tracked(row: ProductOrder) -> dict[str, Any]:
+def _lines(row: ProductOrder, reviewed: frozenset[UUID] = frozenset()) -> list[dict[str, Any]]:
+    return [
+        {
+            "productId": str(line.product_id) if line.product_id else None,
+            "name": line.product_name,
+            "quantity": line.quantity,
+            "unitPrice": float(line.unit_price),
+            # Whether the buyer has already rated this product from this order.
+            "reviewed": line.product_id in reviewed,
+        }
+        for line in row.items
+    ]
+
+
+def _summary(names: list[str]) -> str:
+    text = names[0] if len(names) == 1 else f"{names[0]} + {len(names) - 1} more"
+    return text[:180]
+
+
+def _tracked(row: ProductOrder, reviewed: frozenset[UUID] = frozenset()) -> dict[str, Any]:
     """What the customer sees. No commission, affiliate or street address."""
     return {
         "number": row.number,
@@ -105,6 +139,8 @@ def _tracked(row: ProductOrder) -> dict[str, Any]:
         "statusNote": row.status_note,
         "productName": row.product_name,
         "quantity": row.quantity,
+        "items": _lines(row, reviewed),
+        "goodsTotal": float(row.goods_total),
         "deliveryFee": float(row.delivery_fee),
         "total": float(row.total),
         "currency": row.currency,
@@ -123,7 +159,6 @@ def _admin(row: ProductOrder, affiliate: tuple[str, str] | None, warnings: list[
     return {
         **_tracked(row),
         "id": str(row.id),
-        "unitPrice": float(row.unit_price),
         "customerName": row.customer_name,
         "phone": row.phone,
         "email": row.email,
@@ -215,10 +250,13 @@ async def _find(db: AsyncSession, order_id: str, *, lock: bool = False) -> Produ
     return row
 
 
-async def _locked_product(db: AsyncSession, product_id: UUID | None) -> Product | None:
-    if product_id is None:
-        return None
-    return await db.scalar(select(Product).where(Product.id == product_id).with_for_update())
+async def _locked_products(db: AsyncSession, row: ProductOrder) -> dict[UUID, Product]:
+    """The products still in the catalog that this order's items refer to, locked for the stock change."""
+    ids = sorted({line.product_id for line in row.items if line.product_id}, key=str)
+    if not ids:
+        return {}
+    found = await db.scalars(select(Product).where(Product.id.in_(ids)).order_by(Product.id).with_for_update())
+    return {product.id: product for product in found}
 
 
 async def _referrer(db: AsyncSession, code: str | None, phone_key: str, email: str) -> tuple[Affiliate | None, bool]:
@@ -263,11 +301,26 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
     phone_key = _phone_key(body.phone)
     await rate_limiter.check(f"shop-order:ip:{client_ip(request)}", 30, 3600)
 
-    product = await db.get(Product, body.productId)
-    if product is None or not product.is_active:
-        raise NotFoundError("This product is no longer on sale.")
-    if body.quantity > product.stock:
-        raise ConflictError(f"Only {product.stock} left in stock." if product.stock else "This product is out of stock.")
+    # The same product twice in a cart is one line.
+    wanted: dict[UUID, int] = {}
+    for item in body.items:
+        wanted[item.productId] = wanted.get(item.productId, 0) + item.quantity
+    products = {
+        product.id: product for product in await db.scalars(select(Product).where(Product.id.in_(list(wanted))))
+    }
+    lines: list[tuple[Product, int]] = []
+    for product_id, quantity in wanted.items():
+        product = products.get(product_id)
+        if product is None or not product.is_active:
+            raise NotFoundError("A product in your cart is no longer on sale. Remove it and try again.")
+        if quantity > product.stock:
+            raise ConflictError(
+                f"Only {product.stock} of {product.name} left in stock."
+                if product.stock
+                else f"{product.name} is out of stock."
+            )
+        lines.append((product, quantity))
+    lines.sort(key=lambda line: line[0].name)
 
     platform = await frontend_settings(db)
     if not any(item["id"] == body.paymentMethod and item["enabled"] for item in platform["paymentMethods"]):
@@ -286,18 +339,22 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
     # Counted only now, so correcting a mistake on the form never locks a customer out.
     await rate_limiter.check(f"shop-order:phone:{phone_key}", 5, 3600)
     affiliate, self_referral = await _referrer(db, body.affiliateCode, phone_key, body.email)
-    goods = product.price * body.quantity
-    commission = commission_service.product_commission(product, body.quantity) if affiliate else Decimal("0.00")
+    goods = sum((product.price * quantity for product, quantity in lines), Decimal("0.00"))
+    earned = [
+        commission_service.product_commission(product, quantity) if affiliate else Decimal("0.00")
+        for product, quantity in lines
+    ]
+    # One parcel, so one delivery charge: the highest of the products' fees.
+    delivery = max(product.delivery_fee for product, _ in lines)
 
     receipt_file = f"{uuid4().hex}.{suffix}"
     row = ProductOrder(
         number=await _number(db),
-        product_id=product.id,
-        product_name=product.name,
-        unit_price=product.price,
-        quantity=body.quantity,
-        delivery_fee=product.delivery_fee,
-        total=goods + product.delivery_fee,
+        product_name=_summary([product.name for product, _ in lines]),
+        quantity=sum(quantity for _, quantity in lines),
+        goods_total=goods,
+        delivery_fee=delivery,
+        total=goods + delivery,
         currency=platform["currency"],
         customer_name=body.name,
         phone=body.phone,
@@ -312,7 +369,17 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
         receipt_hash=hashlib.sha256(content).hexdigest(),
         self_referral=self_referral,
         affiliate_id=affiliate.id if affiliate else None,
-        commission_amount=commission,
+        commission_amount=sum(earned, Decimal("0.00")),
+        items=[
+            ProductOrderItem(
+                product_id=product.id,
+                product_name=product.name,
+                unit_price=product.price,
+                quantity=quantity,
+                commission_amount=amount,
+            )
+            for (product, quantity), amount in zip(lines, earned, strict=True)
+        ],
     )
     _receipts().mkdir(parents=True, exist_ok=True)
     (_receipts() / receipt_file).write_bytes(content)
@@ -333,7 +400,8 @@ async def track_order(body: TrackIn, request: Request, db: AsyncSession = Depend
     # One message for either mistake, so order numbers cannot be probed.
     if row is None:
         raise NotFoundError("No order matches that number and phone.")
-    return _tracked(row)
+    reviewed = frozenset(await db.scalars(select(ProductReview.product_id).where(ProductReview.order_id == row.id)))
+    return _tracked(row, reviewed)
 
 
 @router.get("/admin/product-orders")
@@ -413,12 +481,19 @@ async def change_status(
 
     now = datetime.now(UTC)
     if body.action == "confirm":
-        product = await _locked_product(db, row.product_id)
-        if product is None:
-            raise ConflictError("This product has been deleted. Reject the order and refund the customer.")
-        if product.stock < row.quantity:
-            raise ConflictError(f"Only {product.stock} in stock. Add stock or reject the order.")
-        product.stock -= row.quantity
+        products = await _locked_products(db, row)
+        for line in row.items:
+            product = products.get(line.product_id) if line.product_id else None
+            if product is None:
+                raise ConflictError(
+                    f"{line.product_name} has been deleted. Reject the order and refund the customer."
+                )
+            if product.stock < line.quantity:
+                raise ConflictError(
+                    f"Only {product.stock} of {line.product_name} in stock. Add stock or reject the order."
+                )
+        for line in row.items:
+            products[line.product_id].stock -= line.quantity
         row.confirmed_at = now
     elif body.action == "ship":
         row.shipped_at = now
@@ -431,9 +506,10 @@ async def change_status(
         row.status_note = body.note
         # Cancelled goods never left; returned ones come back unless damaged.
         if body.action == "cancel" or (body.action == "return" and body.restock):
-            product = await _locked_product(db, row.product_id)
-            if product is not None:
-                product.stock += row.quantity
+            products = await _locked_products(db, row)
+            for line in row.items:
+                if line.product_id in products:
+                    products[line.product_id].stock += line.quantity
 
     row.status = new_status
     await db.flush()

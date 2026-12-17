@@ -6,10 +6,28 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDMixin
+
+
+class ProductOrderItem(UUIDMixin, Base):
+    """One product in an order, copied so later catalog edits never change the order."""
+
+    __tablename__ = "product_order_items"
+
+    order_id: Mapped[UUID] = mapped_column(
+        ForeignKey("product_orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    product_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("products.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    product_name: Mapped[str] = mapped_column(String(180), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    # What the affiliate earns on this line, fixed when the order is placed.
+    commission_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
 
 
 class ProductOrder(UUIDMixin, TimestampMixin, Base):
@@ -17,13 +35,12 @@ class ProductOrder(UUIDMixin, TimestampMixin, Base):
 
     number: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
 
-    # What was bought, copied so later catalog edits never change an order.
-    product_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("products.id", ondelete="SET NULL"), index=True, nullable=True
-    )
+    # A short description of the items, for lists. The items themselves are in ``items``.
     product_name: Mapped[str] = mapped_column(String(180), nullable=False)
-    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    # Units across all items.
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Price of the items, before delivery.
+    goods_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     delivery_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
@@ -53,7 +70,7 @@ class ProductOrder(UUIDMixin, TimestampMixin, Base):
     affiliate_id: Mapped[UUID | None] = mapped_column(ForeignKey("affiliates.id"), index=True, nullable=True)
     # The buyer came through their own link, so nobody was credited.
     self_referral: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    # Fixed when the order is placed.
+    # Fixed when the order is placed: the total of the items' commissions.
     commission_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
 
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -61,3 +78,26 @@ class ProductOrder(UUIDMixin, TimestampMixin, Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # When it was rejected, cancelled or returned.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    items: Mapped[list[ProductOrderItem]] = relationship(
+        ProductOrderItem, lazy="selectin", order_by=ProductOrderItem.product_name, cascade="all, delete-orphan"
+    )
+
+
+class ProductReview(UUIDMixin, TimestampMixin, Base):
+    """A buyer's rating of a product from one delivered order."""
+
+    __tablename__ = "product_reviews"
+    __table_args__ = (UniqueConstraint("order_id", "product_id", name="uq_product_review_order_product"),)
+
+    product_id: Mapped[UUID] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    order_id: Mapped[UUID] = mapped_column(
+        ForeignKey("product_orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # First name only; the full name and phone never appear in public.
+    reviewer: Mapped[str] = mapped_column(String(60), nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    comment: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+    is_hidden: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
+import { CartProvider } from '@/context/CartContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { SiteLayout } from '@/components/layout/SiteLayout';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -27,6 +28,8 @@ const ReviewsPage = lazy(() => import('@/pages/public/ReviewsPage'));
 const ShopPage = lazy(() => import('@/pages/public/ShopPage'));
 const ProductPage = lazy(() => import('@/pages/public/ProductPage'));
 const OrderProductPage = lazy(() => import('@/pages/public/OrderProductPage'));
+const CartPage = lazy(() => import('@/pages/public/CartPage'));
+const BuyNowPage = lazy(() => import('@/pages/public/BuyNowPage'));
 const TrackOrderPage = lazy(() => import('@/pages/public/TrackOrderPage'));
 const BlogsPage = lazy(() => import('@/pages/public/BlogsPage'));
 const ContactPage = lazy(() => import('@/pages/public/ContactPage'));
@@ -142,7 +145,9 @@ function AppRoutes() {
           <Route path="reviews" element={<ReviewsPage />} />
           <Route path="shop" element={<ShopPage />} />
           <Route path="shop/:slug" element={<ProductPage />} />
-          <Route path="shop/:slug/order" element={<OrderProductPage />} />
+          <Route path="shop/:slug/order" element={<BuyNowPage />} />
+          <Route path="cart" element={<CartPage />} />
+          <Route path="cart/checkout" element={<OrderProductPage />} />
           <Route path="track-order" element={<TrackOrderPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="terms" element={<TermsPage />} />
@@ -318,8 +323,10 @@ export function App() {
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
             <AuthProvider>
-              <RouteScroll />
-              <AppRoutes />
+              <CartProvider>
+                <RouteScroll />
+                <AppRoutes />
+              </CartProvider>
             </AuthProvider>
           </BrowserRouter>
           <Toaster

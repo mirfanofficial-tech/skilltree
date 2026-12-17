@@ -29,7 +29,7 @@ def sales_rows():
         Order.affiliate_id.label("affiliate_id"), Order.amount.label("amount"), Order.paid_at.label("at")
     ).where(Order.status == OrderStatus.PAID, Order.affiliate_id.is_not(None))
     products = select(
-        ProductOrder.affiliate_id, ProductOrder.unit_price * ProductOrder.quantity, ProductOrder.confirmed_at
+        ProductOrder.affiliate_id, ProductOrder.goods_total, ProductOrder.confirmed_at
     ).where(ProductOrder.status.in_(COUNTED_PRODUCT_STATUSES), ProductOrder.affiliate_id.is_not(None))
     return union_all(packages, products).subquery()
 

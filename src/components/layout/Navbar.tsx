@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  ShoppingCart,
   Sun,
   UserCircle,
   X,
@@ -17,6 +18,7 @@ import { Logo } from '@/components/Logo';
 import { animation } from '@/config/animation';
 import { buttonClasses } from '@/components/ui/Button';
 import { StaggerItem } from '@/components/animation/Stagger';
+import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useTheme } from '@/hooks/useTheme';
@@ -37,6 +39,7 @@ const publicLinks = [
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { count: cartCount } = useCart();
   const reduced = useReducedMotion();
   const location = useLocation();
   const navigate = useNavigate();
@@ -102,6 +105,18 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <Link
+            to="/cart"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-ink-300 dark:hover:bg-ink-900 dark:hover:text-white"
+            aria-label={cartCount ? `Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : 'Cart'}
+          >
+            <ShoppingCart className="h-[18px] w-[18px]" aria-hidden="true" />
+            {cartCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-bold text-white dark:bg-accent-300 dark:text-ink-950">
+                {cartCount > 99 ? '99+' : cartCount}
+              </span>
+            )}
+          </Link>
           <button
             type="button"
             onClick={toggleTheme}

@@ -19,7 +19,7 @@ import { errorMessage } from '@/services/errors';
 import type { AffiliateProduct, AffiliateSale } from '@/types';
 import { downloadCsv } from '@/utils/csv';
 import { formatCurrency, formatDate } from '@/utils/format';
-import { ORDER_STATUS } from '@/utils/shopOrder';
+import { ORDER_STATUS, orderSummary } from '@/utils/shopOrder';
 
 const PERIODS = [
   { id: '7', label: 'Last 7 days' },
@@ -66,7 +66,7 @@ export default function AffiliateProductsPage() {
       (data?.sales ?? []).map((sale) => [
         formatDate(sale.createdAt),
         sale.number,
-        sale.productName,
+        sale.items.map((line) => `${line.name} x ${line.quantity}`).join('; '),
         sale.quantity,
         sale.amount,
         sale.customerName,
@@ -90,7 +90,7 @@ export default function AffiliateProductsPage() {
         </span>
       ),
     },
-    { key: 'product', header: 'Product', cell: (sale) => `${sale.productName} × ${sale.quantity}` },
+    { key: 'product', header: 'Product', cell: (sale) => orderSummary(sale) },
     {
       key: 'customer',
       header: 'Customer',
@@ -240,7 +240,7 @@ export default function AffiliateProductsPage() {
         {viewing && (
           <div className="space-y-4">
             <p className="text-sm">
-              {viewing.productName} × {viewing.quantity} for {viewing.customerName}, {viewing.city}
+              {orderSummary(viewing)} for {viewing.customerName}, {viewing.city}
             </p>
             <p className="text-sm">
               Your commission: <strong>{money(viewing.commission)}</strong>{' '}

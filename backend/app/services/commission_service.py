@@ -37,7 +37,7 @@ async def create_for_product_order(db: AsyncSession, order: ProductOrder) -> Com
     existing = await db.scalar(select(Commission).where(Commission.product_order_id == order.id))
     if existing is not None:
         return existing
-    goods = order.unit_price * order.quantity
+    goods = order.goods_total
     commission = Commission(
         affiliate_id=order.affiliate_id,
         product_order_id=order.id,

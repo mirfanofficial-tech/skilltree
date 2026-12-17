@@ -25,8 +25,10 @@ from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.product import Product, ProductCategory
+from app.models.product_order import ProductOrder, ProductOrderItem, ProductReview
 from app.models.user import User
 from app.services import audit_service
+from app.services.rank_service import COUNTED_PRODUCT_STATUSES
 
 router = APIRouter(prefix="/compat", tags=["frontend-compat"])
 
@@ -117,9 +119,39 @@ def _image(request: Request, value: str) -> dict[str, str]:
     return {"key": value, "url": f"{str(request.base_url).rstrip('/')}/api/v1/compat/product-images/{value}"}
 
 
-def _public(request: Request, row: Product) -> dict[str, Any]:
+Stats = dict[UUID, dict[str, Any]]
+
+
+async def product_stats(db: AsyncSession, ids: list[UUID] | None = None) -> Stats:
+    """Units sold and the average star rating, for the shop's filters and badges.
+
+    Only orders whose payment was confirmed and not later cancelled or returned count as sales.
+    Reviews an admin has hidden are left out.
+    """
+    sold = select(ProductOrderItem.product_id, func.sum(ProductOrderItem.quantity)).join(
+        ProductOrder, ProductOrder.id == ProductOrderItem.order_id
+    ).where(ProductOrder.status.in_(COUNTED_PRODUCT_STATUSES), ProductOrderItem.product_id.is_not(None))
+    rated = select(ProductReview.product_id, func.avg(ProductReview.rating), func.count(ProductReview.id)).where(
+        ProductReview.is_hidden.is_(False)
+    )
+    if ids is not None:
+        sold = sold.where(ProductOrderItem.product_id.in_(ids))
+        rated = rated.where(ProductReview.product_id.in_(ids))
+    stats: Stats = {}
+    for product_id, units in (await db.execute(sold.group_by(ProductOrderItem.product_id))).all():
+        stats.setdefault(product_id, {})["sold"] = int(units or 0)
+    for product_id, average, count in (await db.execute(rated.group_by(ProductReview.product_id))).all():
+        stats.setdefault(product_id, {}).update(rating=round(float(average), 1), reviewCount=int(count))
+    return stats
+
+
+def _public(request: Request, row: Product, stats: Stats | None = None) -> dict[str, Any]:
     """What any visitor sees. Commission is deliberately left out."""
+    mine = (stats or {}).get(row.id, {})
     return {
+        "sold": mine.get("sold", 0),
+        "rating": mine.get("rating", 0),
+        "reviewCount": mine.get("reviewCount", 0),
         "id": str(row.id),
         "name": row.name,
         "slug": row.slug,
@@ -192,7 +224,9 @@ def _remove_files(names: set[str]) -> None:
 @router.get("/products")
 async def public_products(request: Request, db: AsyncSession = Depends(get_db)):
     query = select(Product).where(Product.is_active.is_(True)).order_by(Product.created_at.desc())
-    return [_public(request, row) for row in (await db.scalars(query)).all()]
+    rows = (await db.scalars(query)).all()
+    stats = await product_stats(db)
+    return [_public(request, row, stats) for row in rows]
 
 
 @router.get("/products/{slug}")
@@ -200,7 +234,7 @@ async def public_product(slug: str, request: Request, db: AsyncSession = Depends
     row = await db.scalar(select(Product).where(Product.slug == slug, Product.is_active.is_(True)))
     if row is None:
         raise NotFoundError("Product not found.")
-    return _public(request, row)
+    return _public(request, row, await product_stats(db, [row.id]))
 
 
 @router.get("/product-images/{name}")

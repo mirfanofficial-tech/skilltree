@@ -59,6 +59,7 @@ function loadDb(): MockDatabase {
         parsed.community ??= defaults.community;
         parsed.products ??= [];
         parsed.shopOrders ??= [];
+        parsed.productReviews ??= [];
         parsed.kyc ??= defaults.kyc;
         parsed.adminRoles ??= defaults.adminRoles;
         parsed.staffRoles ??= defaults.staffRoles;
@@ -363,7 +364,7 @@ function adminDashboard(db: MockDatabase) {
     topAffiliates: [...affiliateMap.values()].sort((a, b) => b.earnings - a.earnings).slice(0, 5),
     productSales: db.shopOrders
       .filter((item) => ['confirmed', 'shipped', 'delivered'].includes(item.status))
-      .reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+      .reduce((sum, item) => sum + item.goodsTotal, 0),
     pendingProductOrders: db.shopOrders.filter((item) => item.status === 'pending').length,
     recentOrders: [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6).map(clone),
     ordersByStatus: statusOrder.map((status) => ({
@@ -481,21 +482,38 @@ export async function mockRequest<T>(
   // ---------- Product orders ----------
   const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '').slice(-10);
   if (path === '/shop-orders' && method === 'POST') {
-    const product = db.products.find((item) => item.id === body?.productId && item.isActive);
-    if (!product) fail('This product is no longer on sale.', 404);
-    const quantity = Number(body?.quantity);
-    if (quantity > product.stock) fail('There is not enough stock.', 409);
+    const wanted = new Map<string, number>();
+    for (const line of (body?.items ?? []) as Array<{ productId: string; quantity: number }>) {
+      wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + Number(line.quantity));
+    }
+    if (wanted.size === 0) fail('Your cart is empty.', 422);
+    const lines = [...wanted].map(([productId, quantity]) => {
+      const product = db.products.find((item) => item.id === productId && item.isActive);
+      if (!product) fail('A product in your cart is no longer on sale. Remove it and try again.', 404);
+      if (quantity > product.stock) fail(`Only ${product.stock} of ${product.name} left in stock.`, 409);
+      return { product, quantity };
+    });
+    const goodsTotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
+    const deliveryFee = Math.max(...lines.map((line) => line.product.deliveryFee));
+    const names = lines.map((line) => line.product.name);
     const order = {
       ...body,
       id: `so_${Date.now()}`,
       number: `ST-${Date.now().toString(36).toUpperCase()}`,
       status: 'pending',
       statusNote: '',
-      productName: product.name,
-      unitPrice: product.price,
-      quantity,
-      deliveryFee: product.deliveryFee,
-      total: product.price * quantity + product.deliveryFee,
+      productName: names.length === 1 ? names[0] : `${names[0]} + ${names.length - 1} more`,
+      items: lines.map((line) => ({
+        productId: line.product.id,
+        name: line.product.name,
+        quantity: line.quantity,
+        unitPrice: line.product.price,
+        reviewed: false,
+      })),
+      quantity: lines.reduce((sum, line) => sum + line.quantity, 0),
+      goodsTotal,
+      deliveryFee,
+      total: goodsTotal + deliveryFee,
       currency: db.settings.currency,
       customerName: String(body?.name),
       courier: '',
@@ -514,7 +532,53 @@ export async function mockRequest<T>(
       (item) => item.number === String(body?.orderNumber).toUpperCase() && digits(item.phone) === digits(body?.phone),
     );
     if (!order) fail('No order matches that number and phone.', 404);
-    return clone(order) as T;
+    const rated = new Set(db.productReviews.filter((item) => item.orderNumber === order.number).map((item) => item.productId));
+    return clone({ ...order, items: order.items.map((line) => ({ ...line, reviewed: rated.has(String(line.productId)) })) }) as T;
+  }
+  if (path === '/shop-orders/review' && method === 'POST') {
+    const order = db.shopOrders.find(
+      (item) => item.number === String(body?.orderNumber).toUpperCase() && digits(item.phone) === digits(body?.phone),
+    );
+    if (!order) fail('No order matches that number and phone.', 404);
+    if (order.status !== 'delivered') fail('You can review a product once your order has been delivered.', 409);
+    if (!order.items.some((line) => line.productId === body?.productId)) fail('That product is not in this order.', 404);
+    if (db.productReviews.some((item) => item.orderNumber === order.number && item.productId === body?.productId)) {
+      fail('You have already reviewed this product.', 409);
+    }
+    const review = {
+      id: `rv_${Date.now()}`,
+      productId: String(body?.productId),
+      productName: order.items.find((line) => line.productId === body?.productId)?.name ?? '',
+      orderNumber: order.number,
+      reviewer: order.customerName.split(' ')[0],
+      rating: Number(body?.rating),
+      comment: String(body?.comment ?? ''),
+      isHidden: false,
+      createdAt: new Date().toISOString(),
+    };
+    db.productReviews.unshift(review);
+    saveDb(db);
+    return clone(review) as T;
+  }
+  const productReviews = path.match(/^\/products\/([^/]+)\/reviews$/);
+  if (productReviews && method === 'GET') {
+    const product = db.products.find((item) => item.slug === productReviews[1]);
+    if (!product) fail('Product not found.', 404);
+    return clone(db.productReviews.filter((item) => item.productId === product.id && !item.isHidden)) as T;
+  }
+  if (path === '/admin/product-reviews' && method === 'GET') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    return clone({ items: db.productReviews, total: db.productReviews.length, page: 1, pageSize: 20 }) as T;
+  }
+  const reviewDesk = path.match(/^\/admin\/product-reviews\/([^/]+)(?:\/(hide))?$/);
+  if (reviewDesk) {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const index = db.productReviews.findIndex((item) => item.id === reviewDesk[1]);
+    if (index < 0) fail('Review not found.', 404);
+    if (method === 'DELETE') db.productReviews.splice(index, 1);
+    else db.productReviews[index].isHidden = Boolean(body?.hidden);
+    saveDb(db);
+    return (method === 'DELETE' ? { deleted: true } : { id: reviewDesk[1], isHidden: db.productReviews[index].isHidden }) as T;
   }
   if (path === '/affiliate/shop' && method === 'GET') {
     const code = db.affiliates.find((item) => item.userId === currentUser(db).id)?.code;
@@ -547,7 +611,7 @@ export async function mockRequest<T>(
       summary: {
         ...empty,
         orders: db.shopOrders.length,
-        sales: kept.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+        sales: kept.reduce((sum, item) => sum + item.goodsTotal, 0),
         delivery: kept.reduce((sum, item) => sum + item.deliveryFee, 0),
         statuses,
       },
@@ -636,7 +700,17 @@ export async function mockRequest<T>(
   if (catalog) {
     const [, adminPrefix, ref] = catalog;
     if (adminPrefix && !currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
-    const publicView = ({ commissionType, commissionValue, isActive, ...rest }: AdminProduct) => rest;
+    const standing = (id: string) => {
+      const sold = db.shopOrders
+        .filter((order) => ['confirmed', 'shipped', 'delivered'].includes(order.status))
+        .flatMap((order) => order.items)
+        .filter((line) => line.productId === id)
+        .reduce((sum, line) => sum + line.quantity, 0);
+      const stars = db.productReviews.filter((item) => item.productId === id && !item.isHidden);
+      const rating = stars.length ? Math.round((stars.reduce((sum, item) => sum + item.rating, 0) / stars.length) * 10) / 10 : 0;
+      return { sold, rating, reviewCount: stars.length };
+    };
+    const publicView = ({ commissionType, commissionValue, isActive, ...rest }: AdminProduct) => ({ ...rest, ...standing(rest.id) });
     if (method === 'GET' && !adminPrefix) {
       const active = db.products.filter((item) => item.isActive);
       if (!ref) return clone(active.map(publicView)) as T;

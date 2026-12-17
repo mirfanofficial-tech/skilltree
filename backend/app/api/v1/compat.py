@@ -576,7 +576,7 @@ async def product_referral_rows(db: AsyncSession, affiliate: Affiliate) -> list[
             "buyerEmail": "",
             "date": iso(commission.created_at),
             "packageName": f"{order.product_name} × {order.quantity}",
-            "orderAmount": money(order.unit_price * order.quantity),
+            "orderAmount": money(order.goods_total),
             "commission": money(commission.amount),
             "status": commission_status(commission.status),
             "currency": order.currency,
@@ -1481,7 +1481,7 @@ async def admin_dashboard(
         "revenue": money(revenue),
         "productSales": money(
             await db.scalar(
-                select(func.coalesce(func.sum(ProductOrder.unit_price * ProductOrder.quantity), 0)).where(
+                select(func.coalesce(func.sum(ProductOrder.goods_total), 0)).where(
                     ProductOrder.status.in_(rank_service.COUNTED_PRODUCT_STATUSES)
                 )
             )

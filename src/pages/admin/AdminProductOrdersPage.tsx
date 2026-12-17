@@ -18,7 +18,7 @@ import { shopOrderService } from '@/services/shopOrderService';
 import type { ShopOrder, ShopOrderAction, ShopOrderStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/format';
 import { paymentMethodLabel } from '@/utils/payment';
-import { ORDER_STATUS, whatsappLink } from '@/utils/shopOrder';
+import { ORDER_STATUS, orderSummary, whatsappLink } from '@/utils/shopOrder';
 import { notify } from '@/utils/toast';
 
 const PAGE_SIZE = 20;
@@ -125,7 +125,7 @@ export default function AdminProductOrdersPage() {
       key: 'item',
       header: 'Item',
       hiddenOnMobile: true,
-      cell: (order) => `${order.productName} × ${order.quantity}`,
+      cell: (order) => orderSummary(order),
     },
     { key: 'total', header: 'Total', cell: (order) => formatCurrency(order.total, order.currency) },
     {
@@ -240,8 +240,14 @@ export default function AdminProductOrdersPage() {
                   {row('Customer note', open.note)}
                 </dl>
                 <dl className="space-y-1 border-t border-slate-200 pt-3 text-sm dark:border-slate-700">
-                  {row('Item', `${open.productName} × ${open.quantity}`)}
-                  {row('Price each', formatCurrency(open.unitPrice, open.currency))}
+                  {open.items.map((line) => (
+                    <div key={line.name} className="flex justify-between gap-4">
+                      <dt className="min-w-0 text-slate-500">{line.name}</dt>
+                      <dd className="shrink-0 text-right font-medium">
+                        {line.quantity} × {formatCurrency(line.unitPrice, open.currency)}
+                      </dd>
+                    </div>
+                  ))}
                   {row('Delivery', formatCurrency(open.deliveryFee, open.currency))}
                   {row('Total', formatCurrency(open.total, open.currency))}
                   {row('Paid by', paymentMethodLabel(open.paymentMethod))}

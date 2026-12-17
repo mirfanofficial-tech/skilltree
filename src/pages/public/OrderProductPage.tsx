@@ -1,9 +1,9 @@
-/** Order a product without an account: delivery details, payment, then the receipt. */
+/** Check out the cart without an account: delivery details, payment, then the receipt. */
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowLeft, CheckCircle2, Copy } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, ShoppingCart } from 'lucide-react';
 import { useCaptcha } from '@/components/Recaptcha';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { Button, buttonClasses } from '@/components/ui/Button';
@@ -12,9 +12,10 @@ import { FileUpload } from '@/components/ui/FileUpload';
 import { FormField, Input, Textarea } from '@/components/ui/FormField';
 import { InfoNote, PageHeader } from '@/components/ui/Misc';
 import { EmptyState, PageLoading } from '@/components/ui/States';
+import { useCart } from '@/context/CartContext';
+import { useCartItems } from '@/hooks/useCartItems';
 import { catalogService } from '@/services/catalogService';
 import { errorMessage } from '@/services/errors';
-import { productService } from '@/services/productService';
 import { shopOrderService } from '@/services/shopOrderService';
 import { formatCurrency } from '@/utils/format';
 import { getRefCookie } from '@/utils/referral';
@@ -36,27 +37,32 @@ function validate(fields: Fields, receipt: string): Record<string, string> {
 }
 
 export default function OrderProductPage() {
-  const { slug = '' } = useParams<{ slug: string }>();
-  const productQuery = useQuery({ queryKey: ['products', slug], queryFn: () => productService.bySlug(slug) });
+  const queryClient = useQueryClient();
+  const cart = useCart();
+  const { items, gone, goods, delivery, total, isLoading: cartLoading } = useCartItems();
   const settingsQuery = useQuery({ queryKey: ['settings', 'public'], queryFn: catalogService.publicSettings });
   const captcha = useCaptcha();
   const [fields, setFields] = useState<Fields>(EMPTY);
-  const [quantity, setQuantity] = useState(1);
   const [method, setMethod] = useState('');
   const [receipt, setReceipt] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const place = useMutation({
     mutationFn: shopOrderService.place,
-    onSuccess: () => window.scrollTo({ top: 0 }),
+    onSuccess: () => {
+      cart.clear();
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      window.scrollTo({ top: 0 });
+    },
     onError: (error) => {
       captcha.reset();
       notify.error(errorMessage(error));
+      // The stock may have changed while the shopper was typing.
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
     },
   });
 
-  if (productQuery.isLoading || settingsQuery.isLoading) return <PageLoading label="Preparing your order…" />;
-  const product = productQuery.data;
+  if (cartLoading || settingsQuery.isLoading) return <PageLoading label="Preparing your order…" />;
   const settings = settingsQuery.data;
 
   if (place.data) {
@@ -75,8 +81,15 @@ export default function OrderProductPage() {
         >
           {order.number} <Copy className="h-4 w-4" aria-label="Copy order number" />
         </button>
-        <p className="mt-4 text-sm text-ink-600 dark:text-ink-300">
-          {order.productName} × {order.quantity}: <strong>{formatCurrency(order.total, order.currency)}</strong>
+        <ul className="mt-4 space-y-0.5 text-sm text-ink-600 dark:text-ink-300">
+          {order.items.map((line) => (
+            <li key={line.name}>
+              {line.name} × {line.quantity}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-sm text-ink-600 dark:text-ink-300">
+          Total: <strong>{formatCurrency(order.total, order.currency)}</strong>
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link to={`/track-order?order=${order.number}`} className={buttonClasses('primary', 'md')}>
@@ -90,12 +103,13 @@ export default function OrderProductPage() {
     );
   }
 
-  if (!product || !settings || product.stock === 0) {
+  if (!settings || items.length === 0) {
     return (
       <div className="container-page py-16">
         <EmptyState
-          title={product ? 'Out of stock' : 'Product not found'}
-          description={product ? 'This product cannot be ordered right now.' : 'It may no longer be on sale.'}
+          icon={<ShoppingCart className="h-6 w-6" aria-hidden="true" />}
+          title="Your cart is empty"
+          description={gone.length ? 'The products in your cart are no longer available.' : 'Add a product before you check out.'}
           action={
             <Link to="/shop" className={buttonClasses('primary', 'md')}>
               Back to the shop
@@ -108,8 +122,6 @@ export default function OrderProductPage() {
 
   const methods = settings.paymentMethods.filter((item) => item.type !== 'gateway');
   const selected = methods.find((item) => item.id === method) ?? methods[0];
-  const most = Math.min(product.stock, 50);
-  const total = product.price * quantity + product.deliveryFee;
   const money = (value: number) => formatCurrency(value, settings.currency);
 
   const set = (key: keyof Fields, value: string) => {
@@ -131,8 +143,7 @@ export default function OrderProductPage() {
     }
     place.mutate({
       ...fields,
-      productId: product.id,
-      quantity,
+      items: items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
       paymentMethod: selected.id,
       receipt,
       affiliateCode: getRefCookie(),
@@ -148,11 +159,11 @@ export default function OrderProductPage() {
 
   return (
     <div className="container-page py-10">
-      <Link to={`/shop/${product.slug}`} className="inline-flex items-center gap-1 text-sm font-medium text-ink-500 hover:text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to product
+      <Link to="/cart" className="inline-flex items-center gap-1 text-sm font-medium text-ink-500 hover:text-brand-700">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to cart
       </Link>
       <div className="mt-4">
-        <PageHeader eyebrow="Order" title={product.name} description="Pay first, then upload the receipt. No account needed." />
+        <PageHeader eyebrow="Checkout" title="Place your order" description="Pay first, then upload the receipt. No account needed." />
       </div>
 
       {methods.length === 0 ? (
@@ -244,38 +255,51 @@ export default function OrderProductPage() {
           <Card className="h-fit lg:sticky lg:top-24">
             <CardHeader title="Your order" />
             <CardBody className="space-y-4">
-              <div className="flex gap-3">
-                <ProductPhoto url={product.images[0]?.url} alt="" className="h-16 w-16 shrink-0 rounded-xl" />
-                <div>
-                  <p className="text-sm font-semibold">{product.name}</p>
-                  <p className="text-sm text-ink-500">{money(product.price)} each</p>
+              <ul className="space-y-3">
+                {items.map(({ product, quantity }) => (
+                  <li key={product.id} className="flex gap-3">
+                    <ProductPhoto url={product.images[0]?.url} alt="" className="h-14 w-14 shrink-0 rounded-xl" />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm font-semibold">{product.name}</p>
+                      <p className="text-xs text-ink-500">
+                        {quantity} × {money(product.price)}
+                      </p>
+                    </div>
+                    <p className="text-sm font-semibold tabular-nums">{money(product.price * quantity)}</p>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/cart" className="inline-block text-xs font-medium text-brand-700 underline">
+                Change items or quantities
+              </Link>
+              {items.some((item) => item.product.returnPolicy) && (
+                <div className="space-y-1 text-xs text-ink-500">
+                  {items
+                    .filter((item) => item.product.returnPolicy)
+                    .map((item) => (
+                      <p key={item.product.id} className="whitespace-pre-line">
+                        <strong>{item.product.name}:</strong> {item.product.returnPolicy}
+                      </p>
+                    ))}
                 </div>
-              </div>
-              <FormField label="Quantity" htmlFor="order-quantity">
-                <Input
-                  id="order-quantity"
-                  type="number"
-                  min={1}
-                  max={most}
-                  value={quantity}
-                  onChange={(event) => setQuantity(Math.min(most, Math.max(1, Math.floor(Number(event.target.value)) || 1)))}
-                />
-              </FormField>
+              )}
+              {gone.length > 0 && (
+                <InfoNote tone="warning">Some products in your cart are no longer available and are not part of this order.</InfoNote>
+              )}
               <dl className="space-y-1 border-t border-ink-100 pt-3 text-sm dark:border-ink-800">
                 <div className="flex justify-between">
                   <dt className="text-ink-500">Items</dt>
-                  <dd>{money(product.price * quantity)}</dd>
+                  <dd>{money(goods)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-ink-500">Delivery</dt>
-                  <dd>{product.deliveryFee > 0 ? money(product.deliveryFee) : 'Free'}</dd>
+                  <dd>{delivery > 0 ? money(delivery) : 'Free'}</dd>
                 </div>
                 <div className="flex justify-between text-base font-bold">
                   <dt>Total</dt>
                   <dd>{money(total)}</dd>
                 </div>
               </dl>
-              {product.returnPolicy && <p className="whitespace-pre-line text-xs text-ink-500">{product.returnPolicy}</p>}
               {captcha.widget}
               <Button type="submit" size="lg" fullWidth loading={place.isPending}>
                 Place order

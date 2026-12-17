@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -162,3 +163,83 @@ async def test_only_administrators_reach_the_order_desk(client, db_session):
     student = auth_headers(await create_user(db_session, email="nosy@example.com"))
     assert (await client.get(f"{BASE}/admin/product-orders", headers=student)).status_code == 403
     assert (await client.get(f"{BASE}/admin/product-orders")).status_code == 401
+
+
+def cart(*lines, **changes):
+    body = order(lines[0][0], **changes)
+    body.pop("productId")
+    body.pop("quantity")
+    return {**body, "items": [{"productId": str(product.id), "quantity": quantity} for product, quantity in lines]}
+
+
+async def test_cart_order_holds_several_products(client, db_session):
+    wallet = await make_product(db_session, name="Wallet", slug="wallet", price=Decimal("1000"), delivery_fee=Decimal("150"))
+    belt = await make_product(db_session, name="Belt", slug="belt", price=Decimal("800"), delivery_fee=Decimal("250"), commission_value=Decimal("5"))
+    admin = await admin_headers(db_session)
+    user = await create_user(db_session, email="cartseller@example.com")
+    await create_active_affiliate(db_session, user, "CARTSELL")
+
+    # The same product twice becomes one line.
+    body = cart((wallet, 1), (belt, 2), (wallet, 1), affiliateCode="CARTSELL")
+    placed = await client.post(f"{BASE}/shop-orders", json=body)
+    assert placed.status_code == 201, placed.text
+    result = placed.json()
+    assert [(line["name"], line["quantity"]) for line in result["items"]] == [("Belt", 2), ("Wallet", 2)]
+    # 2 x 1000 + 2 x 800, and one parcel pays the highest delivery fee.
+    assert result["goodsTotal"] == 3600 and result["deliveryFee"] == 250 and result["total"] == 3850
+    assert result["productName"] == "Belt + 1 more" and result["quantity"] == 4
+
+    row = await first_order(client, admin)
+    assert row["commissionAmount"] == 200 + 80  # 10% of 2000, 5% of 1600
+
+    assert (await act(client, admin, row["id"], "confirm")).status_code == 200
+    await db_session.refresh(wallet)
+    await db_session.refresh(belt)
+    assert (wallet.stock, belt.stock) == (3, 3)
+    assert (await act(client, admin, row["id"], "cancel", note="Customer asked")).status_code == 200
+    await db_session.refresh(wallet)
+    await db_session.refresh(belt)
+    assert (wallet.stock, belt.stock) == (5, 5)
+
+
+async def test_cart_is_refused_when_any_product_is_short(client, db_session):
+    wallet = await make_product(db_session, name="Wallet", slug="wallet")
+    belt = await make_product(db_session, name="Belt", slug="belt", stock=1)
+    refused = await client.post(f"{BASE}/shop-orders", json=cart((wallet, 1), (belt, 2)))
+    assert refused.status_code == 409 and "Belt" in refused.json()["error"]["message"]
+    assert (await client.post(f"{BASE}/shop-orders", json={**cart((wallet, 1)), "items": []})).status_code == 422
+
+
+async def test_buyers_review_delivered_products_and_stars_reach_the_shop(client, db_session):
+    wallet = await make_product(db_session, name="Wallet", slug="wallet")
+    admin = await admin_headers(db_session)
+    await client.post(f"{BASE}/shop-orders", json=cart((wallet, 2)))
+    row = await first_order(client, admin)
+    who = {"orderNumber": row["number"], "phone": "0300 1234567", "productId": str(wallet.id), "rating": 4, "comment": "Nice"}
+
+    assert (await client.post(f"{BASE}/shop-orders/review", json=who)).status_code == 409  # not delivered yet
+    for action in ("confirm", "ship", "deliver"):
+        await act(client, admin, row["id"], action)
+    assert (await client.post(f"{BASE}/shop-orders/review", json={**who, "phone": "0311 0000000"})).status_code == 404
+    assert (await client.post(f"{BASE}/shop-orders/review", json={**who, "rating": 6})).status_code == 422
+    assert (await client.post(f"{BASE}/shop-orders/review", json={**who, "productId": str(uuid4())})).status_code == 404
+
+    made = await client.post(f"{BASE}/shop-orders/review", json=who)
+    assert made.status_code == 201 and made.json()["reviewer"] == "Ali"
+    assert (await client.post(f"{BASE}/shop-orders/review", json=who)).status_code == 409
+
+    tracked = await client.post(f"{BASE}/shop-orders/track", json={"orderNumber": row["number"], "phone": "0300 1234567"})
+    assert tracked.json()["items"][0]["reviewed"] is True
+
+    listed = (await client.get(f"{BASE}/products")).json()[0]
+    assert (listed["rating"], listed["reviewCount"], listed["sold"]) == (4, 1, 2)
+    shown = (await client.get(f"{BASE}/products/wallet/reviews")).json()
+    assert [item["comment"] for item in shown] == ["Nice"]
+    assert "phone" not in shown[0]
+
+    review_id = shown[0]["id"]
+    assert (await client.post(f"{BASE}/admin/product-reviews/{review_id}/hide", json={"hidden": True}, headers=admin)).status_code == 200
+    assert (await client.get(f"{BASE}/products/wallet/reviews")).json() == []
+    assert (await client.get(f"{BASE}/products")).json()[0]["reviewCount"] == 0
+    assert (await client.get(f"{BASE}/admin/product-reviews", headers=admin)).json()["items"][0]["isHidden"] is True
+    assert (await client.get(f"{BASE}/admin/product-reviews")).status_code == 401

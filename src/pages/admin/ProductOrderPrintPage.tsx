@@ -58,12 +58,14 @@ export default function ProductOrderPrintPage() {
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b border-gray-300">
-              <td className="py-2">{order.productName}</td>
-              <td className="py-2 text-right">{order.quantity}</td>
-              {!slip && <td className="py-2 text-right">{money(order.unitPrice)}</td>}
-              {!slip && <td className="py-2 text-right">{money(order.unitPrice * order.quantity)}</td>}
-            </tr>
+            {order.items.map((line) => (
+              <tr key={line.name} className="border-b border-gray-300">
+                <td className="py-2">{line.name}</td>
+                <td className="py-2 text-right">{line.quantity}</td>
+                {!slip && <td className="py-2 text-right">{money(line.unitPrice)}</td>}
+                {!slip && <td className="py-2 text-right">{money(line.unitPrice * line.quantity)}</td>}
+              </tr>
+            ))}
           </tbody>
         </table>
 

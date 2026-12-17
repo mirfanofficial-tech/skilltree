@@ -16,7 +16,7 @@ from app.api.v1.compat import frontend_settings
 from app.db.session import get_db
 from app.models.affiliate import Affiliate
 from app.models.commission import Commission, CommissionStatus
-from app.models.product_order import ProductOrder
+from app.models.product_order import ProductOrder, ProductOrderItem
 from app.models.user import User
 from app.services.rank_service import COUNTED_PRODUCT_STATUSES
 
@@ -27,14 +27,17 @@ def _group() -> dict[str, Any]:
     return {"orders": 0, "units": 0, "sales": Decimal("0"), "commission": Decimal("0"), "shipped": 0, "returned": 0}
 
 
-def _add(group: dict[str, Any], order: ProductOrder, commission: Commission | None) -> None:
+def _add(
+    group: dict[str, Any], order: ProductOrder, commission: Commission | None, line: ProductOrderItem | None = None
+) -> None:
+    """Count an order, or only one product line of it."""
     group["orders"] += 1
     # A sale is money kept: confirmed and not later cancelled or returned.
     if order.status in COUNTED_PRODUCT_STATUSES:
-        group["units"] += order.quantity
-        group["sales"] += order.unit_price * order.quantity
+        group["units"] += line.quantity if line else order.quantity
+        group["sales"] += line.unit_price * line.quantity if line else order.goods_total
     if commission and commission.status != CommissionStatus.REVERSED:
-        group["commission"] += commission.amount
+        group["commission"] += line.commission_amount if line else commission.amount
     if order.shipped_at:
         group["shipped"] += 1
     if order.status == "returned":
@@ -80,11 +83,12 @@ async def shop_reports(
         statuses[order.status] = statuses.get(order.status, 0) + 1
         if order.status in COUNTED_PRODUCT_STATUSES:
             delivery += order.delivery_fee
-        # A deleted product keeps its own line under the name it was sold as.
-        key = order.product_id or order.product_name
-        product = products.setdefault(key, {**_group(), "id": str(key)})
-        product["name"] = order.product_name
-        _add(product, order, commission)
+        for line in order.items:
+            # A deleted product keeps its own line under the name it was sold as.
+            key = line.product_id or line.product_name
+            product = products.setdefault(key, {**_group(), "id": str(key)})
+            product["name"] = line.product_name
+            _add(product, order, commission, line)
         if order.affiliate_id in people:
             seller = sellers.setdefault(order.affiliate_id, {**_group(), **people[order.affiliate_id]})
             _add(seller, order, commission)

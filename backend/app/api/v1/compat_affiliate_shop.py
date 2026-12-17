@@ -45,7 +45,8 @@ def _sale(order: ProductOrder, commission: Commission | None) -> dict[str, Any]:
         "reason": order.status_note,
         "productName": order.product_name,
         "quantity": order.quantity,
-        "amount": float(order.unit_price * order.quantity),
+        "items": [{"name": line.product_name, "quantity": line.quantity} for line in order.items],
+        "amount": float(order.goods_total),
         "currency": order.currency,
         "customerName": order.customer_name,
         "city": order.city,
@@ -90,10 +91,15 @@ async def affiliate_shop(
     earnings = {"pending": Decimal("0"), "approved": Decimal("0"), "paid": Decimal("0"), "reversed": Decimal("0")}
     stats: dict[Any, dict[str, Any]] = {}
     for order, commission in rows:
-        item = stats.setdefault(order.product_id, {"orders": 0, "units": 0, "earned": Decimal("0")})
-        item["orders"] += 1
-        if order.status in COUNTED_PRODUCT_STATUSES:
-            item["units"] += order.quantity
+        counted = order.status in COUNTED_PRODUCT_STATUSES
+        live = commission is not None and commission.status != CommissionStatus.REVERSED
+        for line in order.items:
+            item = stats.setdefault(line.product_id, {"orders": 0, "units": 0, "earned": Decimal("0")})
+            item["orders"] += 1
+            if counted:
+                item["units"] += line.quantity
+            if live:
+                item["earned"] += line.commission_amount
         if commission is None:
             continue
         if commission.status == CommissionStatus.APPROVED:
@@ -101,8 +107,6 @@ async def affiliate_shop(
             earnings["paid"] += commission.paid_amount
         else:
             earnings[commission.status.value] += commission.amount
-        if commission.status != CommissionStatus.REVERSED:
-            item["earned"] += commission.amount
 
     products = []
     query = select(Product).where(Product.is_active.is_(True)).order_by(Product.created_at.desc())

@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowLeft, Film, Play, RotateCcw, Truck } from 'lucide-react';
+import { ArrowLeft, Check, Film, Play, RotateCcw, ShoppingCart, Truck } from 'lucide-react';
+import { useAddToCart } from '@/components/shop/AddToCart';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
+import { QuantityStepper } from '@/components/shop/QuantityStepper';
+import { StarRating } from '@/components/shop/StarRating';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState, PageLoading } from '@/components/ui/States';
+import { ProductReviews } from '@/components/shop/ProductReviews';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { useCurrency } from '@/hooks/useCurrency';
 import { productService } from '@/services/productService';
@@ -16,8 +20,10 @@ import { getVideoThumbnail } from '@/utils/video';
 export default function ProductPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const currency = useCurrency();
+  const navigate = useNavigate();
   const [selected, setSelected] = useState(0);
   const query = useQuery({ queryKey: ['products', slug], queryFn: () => productService.bySlug(slug) });
+  const buying = useAddToCart(query.data ?? { id: '', name: '', stock: 0 });
 
   if (query.isLoading) return <PageLoading label="Loading the product…" />;
   const product = query.data;
@@ -95,6 +101,10 @@ export default function ProductPage() {
         <div>
           {product.category && <Badge variant="brand">{product.category}</Badge>}
           <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink-950 dark:text-white">{product.name}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <StarRating value={product.rating} count={product.reviewCount} size="md" />
+            {product.sold > 0 && <span className="text-sm text-ink-500">{product.sold.toLocaleString()} sold</span>}
+          </div>
           <p className="mt-4 text-3xl font-bold text-ink-950 dark:text-white">{formatCurrency(product.price, currency)}</p>
           <p className="mt-2 flex items-center gap-2 text-sm text-ink-600 dark:text-ink-300">
             <Truck className="h-4 w-4" aria-hidden="true" />
@@ -112,9 +122,35 @@ export default function ProductPage() {
 
           <div className="mt-6">
             {product.stock > 0 ? (
-              <Link to={`/shop/${product.slug}/order`} className={buttonClasses('primary', 'lg')}>
-                Order now
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <QuantityStepper value={buying.quantity} onChange={buying.setQuantity} max={buying.most} label={product.name} />
+                <Button type="button" size="lg" onClick={() => buying.addToCart()} aria-live="polite">
+                  {buying.added ? (
+                    <>
+                      <Check className="h-4 w-4" aria-hidden="true" /> Added
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="h-4 w-4" aria-hidden="true" /> Add to cart
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => {
+                    if (buying.inCart >= buying.most || buying.addToCart(true)) navigate('/cart/checkout');
+                  }}
+                >
+                  Buy now
+                </Button>
+                {buying.inCart > 0 && (
+                  <Link to="/cart" className="text-sm font-medium text-brand-700 underline">
+                    {buying.inCart} in your cart
+                  </Link>
+                )}
+              </div>
             ) : (
               <Button size="lg" disabled>
                 Out of stock
@@ -136,6 +172,8 @@ export default function ProductPage() {
           )}
         </div>
       </div>
+
+      <ProductReviews slug={product.slug} rating={product.rating} count={product.reviewCount} />
     </div>
   );
 }
