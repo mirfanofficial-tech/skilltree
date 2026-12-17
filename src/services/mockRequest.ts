@@ -495,7 +495,7 @@ export async function mockRequest<T>(
       return { product, quantity };
     });
     const goodsTotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
-    const deliveryFee = Math.max(...lines.map((line) => line.product.deliveryFee));
+    const deliveryFee = db.settings.deliveryFee ?? 0;
     const names = lines.map((line) => line.product.name);
     const order = {
       ...body,
@@ -780,6 +780,7 @@ export async function mockRequest<T>(
   if (path === '/settings/public' && method === 'GET') {
     const settings: PublicSettings = {
       minimumPayout: db.settings.minimumPayout,
+      deliveryFee: db.settings.deliveryFee ?? 0,
       currency: db.settings.currency,
       refundWindowDays: db.settings.refundWindowDays,
       paymentMethods: db.settings.paymentMethods.filter((item) => item.enabled),

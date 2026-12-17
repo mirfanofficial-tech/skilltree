@@ -31,7 +31,7 @@ from app.models.payment import Payment
 from app.models.product import Product
 from app.models.product_order import ProductOrder, ProductOrderItem, ProductReview
 from app.models.user import User
-from app.services import audit_service, commission_service, rank_service, safepay_service
+from app.services import audit_service, commission_service, rank_service, safepay_service, setting_service
 
 router = APIRouter(prefix="/compat", tags=["frontend-compat"])
 
@@ -353,8 +353,8 @@ async def place_order(body: OrderIn, request: Request, db: AsyncSession = Depend
         commission_service.product_commission(product, quantity) if affiliate else Decimal("0.00")
         for product, quantity in lines
     ]
-    # One parcel, so one delivery charge: the highest of the products' fees.
-    delivery = max(product.delivery_fee for product, _ in lines)
+    # One delivery charge per order, set in Admin > Settings.
+    delivery = await setting_service.get_decimal(db, "shop_delivery_fee", Decimal("0.00"))
 
     number = await _number(db)
     total = goods + delivery

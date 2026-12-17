@@ -125,8 +125,8 @@ export default function CartPage() {
                   <dd>{money(total)}</dd>
                 </div>
               </dl>
-              {items.length > 1 && delivery > 0 && (
-                <p className="text-xs text-ink-500">One parcel, so you pay the highest delivery charge once.</p>
+              {delivery > 0 && (
+                <p className="text-xs text-ink-500">One delivery charge for the whole order.</p>
               )}
               <Link
                 to="/cart/checkout"

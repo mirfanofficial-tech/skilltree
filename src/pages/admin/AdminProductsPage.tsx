@@ -32,7 +32,6 @@ type Draft = {
   description: string;
   returnPolicy: string;
   price: string;
-  deliveryFee: string;
   stock: string;
   commissionType: 'percent' | 'fixed';
   commissionValue: string;
@@ -47,7 +46,6 @@ const toDraft = (item: AdminProduct | null): Draft => ({
   description: item?.description ?? '',
   returnPolicy: item?.returnPolicy ?? '',
   price: item ? String(item.price) : '',
-  deliveryFee: item ? String(item.deliveryFee) : '0',
   stock: item ? String(item.stock) : '0',
   commissionType: item?.commissionType ?? 'percent',
   commissionValue: item ? String(item.commissionValue) : '10',
@@ -66,7 +64,6 @@ function validate(draft: Draft): Record<string, string> {
   const errors: Record<string, string> = {};
   if (draft.name.trim().length < 2) errors.name = 'Enter the product name.';
   if (!isMoney(draft.price) || Number(draft.price) <= 0) errors.price = 'Enter a price above zero.';
-  if (!isMoney(draft.deliveryFee)) errors.deliveryFee = 'Enter zero or an amount.';
   if (!/^\d{1,6}$/.test(draft.stock.trim())) errors.stock = 'Enter a whole number.';
   if (!isMoney(draft.commissionValue)) errors.commissionValue = 'Enter zero or a number.';
   else if (draft.commissionType === 'percent' && Number(draft.commissionValue) > 100) {
@@ -171,7 +168,6 @@ export default function AdminProductsPage() {
       description: draft.description.trim(),
       returnPolicy: draft.returnPolicy.trim(),
       price: Number(draft.price),
-      deliveryFee: Number(draft.deliveryFee),
       stock: Number(draft.stock),
       commissionType: draft.commissionType,
       commissionValue: Number(draft.commissionValue),
@@ -373,12 +369,9 @@ export default function AdminProductsPage() {
               </div>
             </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <FormField label={`Price (${currency})`} htmlFor="product-price" required error={errors.price}>
                 <Input id="product-price" inputMode="decimal" value={draft.price} onChange={(e) => set('price', e.target.value)} />
-              </FormField>
-              <FormField label="Delivery charge" htmlFor="product-delivery" error={errors.deliveryFee} hint="Per order.">
-                <Input id="product-delivery" inputMode="decimal" value={draft.deliveryFee} onChange={(e) => set('deliveryFee', e.target.value)} />
               </FormField>
               <FormField label="Stock" htmlFor="product-stock" error={errors.stock} hint="Units available.">
                 <Input id="product-stock" inputMode="numeric" value={draft.stock} onChange={(e) => set('stock', e.target.value)} />

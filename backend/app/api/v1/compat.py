@@ -464,6 +464,7 @@ async def frontend_settings(db: AsyncSession) -> dict[str, Any]:
         "defaultCommissionPercent": money(raw.get("default_commission_rate", settings.DEFAULT_COMMISSION_RATE)),
         "refundWindowDays": int(raw.get("refund_days", settings.REFUND_DAYS) or 0),
         "minimumPayout": money(raw.get("min_payout", settings.MIN_PAYOUT)),
+        "deliveryFee": money(raw.get("shop_delivery_fee", 0)),
         "currency": str(raw.get("currency") or "PKR"),
         "paymentMethods": methods,
         "supportEmail": str(raw.get("support_email") or "support@sofskills.com"),
@@ -890,6 +891,7 @@ async def public_settings(db: AsyncSession = Depends(get_db)):
     data = await frontend_settings(db)
     return {
         "minimumPayout": data["minimumPayout"],
+        "deliveryFee": data["deliveryFee"],
         "currency": data["currency"],
         "paymentMethods": [item for item in data["paymentMethods"] if item["enabled"]],
         "refundWindowDays": data["refundWindowDays"],
@@ -2327,6 +2329,7 @@ async def admin_update_settings(
         "defaultCommissionPercent": "default_commission_rate",
         "refundWindowDays": "refund_days",
         "minimumPayout": "min_payout",
+        "deliveryFee": "shop_delivery_fee",
         "currency": "currency",
         "supportEmail": "support_email",
     }
@@ -2338,8 +2341,10 @@ async def admin_update_settings(
                 value = money(value)
             elif target in {"refund_days"}:
                 value = int(value)
-            elif target == "min_payout":
+            elif target in {"min_payout", "shop_delivery_fee"}:
                 value = money(value)
+                if value < 0:
+                    raise ValidationError("Amounts cannot be negative.")
             await setting_service.set_value(db, target, value)
             changes[target] = value
     methods = body.get("paymentMethods")

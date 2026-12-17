@@ -6,6 +6,7 @@ import pytest
 from app.core.config import settings
 from app.models.product import Product
 from app.models.user import UserRole
+from app.services import setting_service
 from app.tests.conftest import auth_headers, create_active_affiliate, create_user
 from app.tests.test_products import PNG
 
@@ -18,6 +19,8 @@ def uploads(tmp_path, monkeypatch):
 
 
 async def make_product(db, **changes):
+    # Delivery is one charge per order, set in Admin > Settings.
+    await setting_service.set_value(db, "shop_delivery_fee", 200)
     values = {
         "name": "Earbuds",
         "slug": "earbuds",
@@ -185,8 +188,8 @@ async def test_cart_order_holds_several_products(client, db_session):
     assert placed.status_code == 201, placed.text
     result = placed.json()
     assert [(line["name"], line["quantity"]) for line in result["items"]] == [("Belt", 2), ("Wallet", 2)]
-    # 2 x 1000 + 2 x 800, and one parcel pays the highest delivery fee.
-    assert result["goodsTotal"] == 3600 and result["deliveryFee"] == 250 and result["total"] == 3850
+    # 2 x 1000 + 2 x 800, with the single delivery charge from Settings.
+    assert result["goodsTotal"] == 3600 and result["deliveryFee"] == 200 and result["total"] == 3800
     assert result["productName"] == "Belt + 1 more" and result["quantity"] == 4
 
     row = await first_order(client, admin)
@@ -243,3 +246,19 @@ async def test_buyers_review_delivered_products_and_stars_reach_the_shop(client,
     assert (await client.get(f"{BASE}/products")).json()[0]["reviewCount"] == 0
     assert (await client.get(f"{BASE}/admin/product-reviews", headers=admin)).json()["items"][0]["isHidden"] is True
     assert (await client.get(f"{BASE}/admin/product-reviews")).status_code == 401
+
+
+async def test_delivery_charge_comes_from_settings_once_per_order(client, db_session):
+    wallet = await make_product(db_session, name="Wallet", slug="wallet", price=Decimal("1000"), delivery_fee=Decimal("999"))
+    belt = await make_product(db_session, name="Belt", slug="belt", price=Decimal("800"))
+    admin = await admin_headers(db_session)
+    assert (await client.get(f"{BASE}/settings/public")).json()["deliveryFee"] == 200
+
+    saved = await client.put(f"{BASE}/admin/settings", json={"deliveryFee": 350}, headers=admin)
+    assert saved.status_code == 200 and saved.json()["deliveryFee"] == 350
+    assert (await client.put(f"{BASE}/admin/settings", json={"deliveryFee": -1}, headers=admin)).status_code == 422
+    assert (await client.get(f"{BASE}/settings/public")).json()["deliveryFee"] == 350
+
+    placed = await client.post(f"{BASE}/shop-orders", json=cart((wallet, 1), (belt, 1)))
+    assert placed.status_code == 201, placed.text
+    assert placed.json()["deliveryFee"] == 350 and placed.json()["total"] == 2150

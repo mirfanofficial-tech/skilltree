@@ -34,6 +34,9 @@ const settingsSchema = z.object({
   minimumPayout: z
     .number({ invalid_type_error: 'Enter a number.' })
     .min(0, 'Minimum payout cannot be negative.'),
+  deliveryFee: z
+    .number({ invalid_type_error: 'Enter a number.' })
+    .min(0, 'Delivery charge cannot be negative.'),
   currency: z
     .string()
     .min(3, 'Use a 3-letter currency code.')
@@ -64,6 +67,7 @@ const emptySettings: SettingsForm = {
   defaultCommissionPercent: 0,
   refundWindowDays: 0,
   minimumPayout: 0,
+  deliveryFee: 0,
   currency: 'USD',
   supportEmail: '',
   paymentMethods: [],
@@ -206,6 +210,15 @@ export default function AdminSettingsPage() {
                   step="0.01"
                   {...register('minimumPayout', { valueAsNumber: true })}
                 />
+              </FormField>
+              <FormField
+                label="Shop delivery charge"
+                htmlFor="delivery-fee"
+                required
+                error={errors.deliveryFee?.message}
+                hint="Charged once on every shop order, whatever it contains. Use 0 for free delivery."
+              >
+                <Input id="delivery-fee" type="number" min={0} step="0.01" {...register('deliveryFee', { valueAsNumber: true })} />
               </FormField>
               <FormField label="Currency" htmlFor="currency" required error={errors.currency?.message} hint="ISO code, e.g. USD.">
                 <Input

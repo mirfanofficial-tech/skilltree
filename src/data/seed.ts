@@ -355,6 +355,7 @@ export const seedSettings: Settings = {
   defaultCommissionPercent: 15,
   refundWindowDays: 14,
   minimumPayout: 100,
+  deliveryFee: 200,
   currency: 'USD',
   supportEmail: 'support@skilltree.com',
   paymentMethods: [

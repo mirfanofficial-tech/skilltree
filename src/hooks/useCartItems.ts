@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MAX_PER_PRODUCT, useCart } from '@/context/CartContext';
+import { catalogService } from '@/services/catalogService';
 import { productService } from '@/services/productService';
 import type { Product } from '@/types';
 
@@ -40,8 +41,9 @@ export function useCartItems() {
   }, [items, cart]);
 
   const goods = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  // One parcel pays the highest delivery fee of what is in it.
-  const delivery = items.reduce((most, item) => Math.max(most, item.product.deliveryFee), 0);
+  // One delivery charge per order, set by the admin.
+  const settings = useQuery({ queryKey: ['settings', 'public'], queryFn: catalogService.publicSettings });
+  const delivery = items.length ? (settings.data?.deliveryFee ?? 0) : 0;
   return {
     items,
     gone,

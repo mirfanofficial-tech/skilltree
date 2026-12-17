@@ -295,6 +295,8 @@ export interface Settings {
   defaultCommissionPercent: number;
   refundWindowDays: number;
   minimumPayout: number;
+  /** One delivery charge for each shop order. */
+  deliveryFee: number;
   currency: string;
   paymentMethods: PaymentMethod[];
   supportEmail: string;
@@ -302,6 +304,7 @@ export interface Settings {
 
 export interface PublicSettings {
   minimumPayout: number;
+  deliveryFee: number;
   currency: string;
   paymentMethods: PaymentMethod[];
   refundWindowDays: number;
@@ -449,7 +452,6 @@ export interface Product {
   description: string;
   returnPolicy: string;
   price: number;
-  deliveryFee: number;
   stock: number;
   images: ProductImage[];
   videos: ProductImage[];

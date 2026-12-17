@@ -54,7 +54,6 @@ export function ShareProductModal({
   const caption = [
     product.name,
     `Price: ${formatCurrency(product.price, currency)}`,
-    product.deliveryFee > 0 ? `Delivery: ${formatCurrency(product.deliveryFee, currency)}` : 'Free delivery',
     `Order here: ${link}`,
   ].join('\n');
 
