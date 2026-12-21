@@ -64,6 +64,7 @@ const ComingSoonPage = lazy(() => import('@/pages/ComingSoonPage'));
 const AffiliateProductsPage = lazy(() => import('@/pages/affiliate/ProductsPage'));
 const LinkGeneratorPage = lazy(() => import('@/pages/affiliate/LinkGeneratorPage'));
 const LeaderboardPage = lazy(() => import('@/pages/affiliate/LeaderboardPage'));
+const SalesCommissionPage = lazy(() => import('@/pages/affiliate/SalesCommissionPage'));
 const CommissionPage = lazy(() => import('@/pages/affiliate/CommissionPage'));
 const UpgradePlanPage = lazy(() => import('@/pages/affiliate/UpgradePlanPage'));
 
@@ -262,6 +263,7 @@ function AppRoutes() {
         >
           <Route index element={<AffiliateDashboardPage />} />
           <Route path="products" element={<AffiliateProductsPage />} />
+          <Route path="sales-commission" element={<SalesCommissionPage />} />
           <Route path="referrals" element={<PackageOnly><ReferralsPage /></PackageOnly>} />
           <Route path="payouts" element={<PayoutsPage />} />
           <Route path="links" element={<PackageOnly><LinkGeneratorPage /></PackageOnly>} />

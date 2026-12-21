@@ -7,7 +7,19 @@ export interface PayoutRequest {
   accountDetails: string;
 }
 
+export type CommissionKind = 'product' | 'package';
+
+export interface CommissionSummary {
+  kind: CommissionKind;
+  periods: { today: number; last7Days: number; last30Days: number; total: number };
+  earnings: { pending: number; approved: number; paid: number; total: number };
+  items: Referral[];
+}
+
 export const affiliateService = {
+  /** Commission on shop products or on packages, with its own totals and sales. */
+  commissions: (kind: CommissionKind) =>
+    api.get<CommissionSummary>('/affiliate/commissions', { kind, tzOffset: new Date().getTimezoneOffset() }),
   me: () => api.get<AffiliateProfile | null>('/affiliate/me'),
   dashboard: () => api.get<AffiliateDashboard>('/affiliate/dashboard', { tzOffset: new Date().getTimezoneOffset() }),
   /** Products to sell, with clicks, sales and earnings for the last `days` (0 for all time). */

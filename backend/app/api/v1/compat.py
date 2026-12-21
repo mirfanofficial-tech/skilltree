@@ -493,7 +493,16 @@ async def frontend_settings(db: AsyncSession) -> dict[str, Any]:
     }
 
 
-async def commission_buckets(db: AsyncSession, affiliate_id: UUID) -> dict[str, float]:
+def kind_filter(kind: str | None) -> list[Any]:
+    """Narrow a commission query to package sales or product sales; None keeps both."""
+    if kind == "product":
+        return [Commission.product_order_id.is_not(None)]
+    if kind == "package":
+        return [Commission.order_id.is_not(None)]
+    return []
+
+
+async def commission_buckets(db: AsyncSession, affiliate_id: UUID, kind: str | None = None) -> dict[str, float]:
     rows = (
         await db.execute(
             select(
@@ -501,7 +510,7 @@ async def commission_buckets(db: AsyncSession, affiliate_id: UUID) -> dict[str, 
                 func.coalesce(func.sum(Commission.amount), 0),
                 func.coalesce(func.sum(Commission.paid_amount), 0),
             )
-            .where(Commission.affiliate_id == affiliate_id)
+            .where(Commission.affiliate_id == affiliate_id, *kind_filter(kind))
             .group_by(Commission.status)
         )
     ).all()
@@ -1325,7 +1334,9 @@ async def affiliate_rank(
     }
 
 
-async def earning_periods(db: AsyncSession, affiliate_id: UUID, tz_offset: int) -> dict[str, float]:
+async def earning_periods(
+    db: AsyncSession, affiliate_id: UUID, tz_offset: int, kind: str | None = None
+) -> dict[str, float]:
     """Commission earned today, in the last 7 and 30 days and in total, by the visitor's own clock.
 
     ``tz_offset`` is the browser's minutes behind UTC. Reversed commissions are not counted.
@@ -1346,6 +1357,7 @@ async def earning_periods(db: AsyncSession, affiliate_id: UUID, tz_offset: int) 
                 Commission.affiliate_id == affiliate_id,
                 Commission.status != CommissionStatus.REVERSED,
                 Commission.created_at >= earliest,
+                *kind_filter(kind),
             )
         )
     ).all()
@@ -1365,6 +1377,29 @@ async def withdrawn_total(db: AsyncSession, affiliate_id: UUID) -> float:
         )
     )
     return money(paid)
+
+
+@router.get("/affiliate/commissions")
+async def affiliate_commissions(
+    kind: str = Query("product", pattern="^(product|package)$"),
+    tzOffset: int = Query(0, ge=-840, le=840),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Commission split by what was sold: ``product`` (shop) or ``package`` (network)."""
+    affiliate = await ensure_affiliate(db, current_user)
+    if kind == "package":
+        await require_package(db, current_user)
+        rows = await referral_rows(db, affiliate.id)
+    else:
+        rows = await product_referral_rows(db, affiliate)
+    rows = sorted(rows, key=lambda row: row["date"], reverse=True)
+    return {
+        "kind": kind,
+        "periods": await earning_periods(db, affiliate.id, tzOffset, kind),
+        "earnings": await commission_buckets(db, affiliate.id, kind),
+        "items": rows[:200],
+    }
 
 
 @router.get("/affiliate/dashboard")

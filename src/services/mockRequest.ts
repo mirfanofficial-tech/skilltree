@@ -1245,6 +1245,26 @@ export async function mockRequest<T>(
     return affiliateDashboard(db, profile) as T;
   }
 
+  if (path === '/affiliate/commissions' && method === 'GET') {
+    const user = currentUser(db);
+    const profile = affiliateForUser(db, user.id);
+    const kind = String(params.kind ?? 'product');
+    const items = kind === 'package' ? db.referrals.filter((item) => item.affiliateId === profile.id) : [];
+    const sum = (status: string[]) =>
+      Number(items.filter((item) => status.includes(item.status)).reduce((total, item) => total + item.commission, 0).toFixed(2));
+    const earned = (from: number) =>
+      Number(items.filter((item) => item.status !== 'refunded' && new Date(item.date).getTime() >= from).reduce((t, item) => t + item.commission, 0).toFixed(2));
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const since = (days: number) => midnight.getTime() - days * 86_400_000;
+    return clone({
+      kind,
+      periods: { today: earned(since(0)), last7Days: earned(since(6)), last30Days: earned(since(29)), total: earned(0) },
+      earnings: { pending: sum(['pending']), approved: sum(['approved']), paid: sum(['paid']), total: sum(['pending', 'approved', 'paid']) },
+      items: [...items].sort((x, y) => y.date.localeCompare(x.date)),
+    }) as T;
+  }
+
   if (path === '/affiliate/leaderboard' && method === 'GET') {
     const user = currentUser(db);
     if (!db.affiliates.some((item) => item.userId === user.id)) fail('Affiliate account required.', 403);

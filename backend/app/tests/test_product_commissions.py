@@ -108,3 +108,30 @@ async def test_only_active_affiliates_see_the_selling_page(client, db_session):
     student = await create_user(db_session, email="plain@example.com")
     await db_session.commit()
     assert (await client.get(f"{BASE}/affiliate/shop", headers=auth_headers(student))).status_code == 403
+
+
+async def test_product_commission_has_its_own_summary_and_works_without_a_package(client, db_session):
+    _, admin, user, affiliate, order_id = await sale(client, db_session)
+    await act(client, admin, order_id, "confirm")
+    headers = auth_headers(user)
+
+    got = await client.get(f"{BASE}/affiliate/commissions", params={"kind": "product"}, headers=headers)
+    assert got.status_code == 200
+    body = got.json()
+    assert body["kind"] == "product"
+    assert body["earnings"]["pending"] == 500 and body["earnings"]["total"] == 500
+    assert body["periods"]["total"] == 500
+    assert len(body["items"]) == 1 and body["items"][0]["commission"] == 500
+
+    # The package view is separate: it holds no product sales.
+    pkg = await client.get(f"{BASE}/affiliate/commissions", params={"kind": "package"}, headers=headers)
+    assert pkg.status_code == 200 and pkg.json()["items"] == [] and pkg.json()["earnings"]["total"] == 0
+
+    # Without a package, product commission still works and the package view is closed.
+    plain = await create_user(db_session, email="plain@example.com")
+    await create_active_affiliate(db_session, plain, "PLAIN1", package=False)
+    await db_session.commit()
+    plain_headers = auth_headers(plain)
+    assert (await client.get(f"{BASE}/affiliate/commissions", params={"kind": "product"}, headers=plain_headers)).status_code == 200
+    assert (await client.get(f"{BASE}/affiliate/commissions", params={"kind": "package"}, headers=plain_headers)).status_code == 403
+    assert (await client.get(f"{BASE}/affiliate/commissions", params={"kind": "bogus"}, headers=headers)).status_code == 422

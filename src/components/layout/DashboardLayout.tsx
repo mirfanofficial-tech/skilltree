@@ -7,6 +7,7 @@ import {
   Award,
   BadgeDollarSign,
   BadgePercent,
+  CircleDollarSign,
   Banknote,
   BookOpen,
   ChartColumn,
@@ -75,7 +76,7 @@ const item = (to: string, label: string, Icon: LucideIcon, end?: boolean): NavIt
 });
 
 /** Without a package an affiliate sells products and withdraws earnings; the rest is for building a network. */
-const PRODUCT_ONLY = new Set(['/affiliate', '/affiliate/products', '/affiliate/payouts', '/affiliate/profile', '/affiliate/upgrade']);
+const PRODUCT_ONLY = new Set(['/affiliate', '/affiliate/products', '/affiliate/sales-commission', '/affiliate/payouts', '/affiliate/profile', '/affiliate/upgrade']);
 
 const NAVIGATION: Record<Panel, NavItem[]> = {
   student: [
@@ -89,6 +90,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
   affiliate: [
     item('/affiliate', 'Dashboard', LayoutDashboard, true),
     item('/affiliate/products', 'Sell Products', ShoppingBag),
+    item('/affiliate/sales-commission', 'Sales Commission', CircleDollarSign),
     item('/affiliate/referrals', 'My Affiliates', UserPlus),
     item('/affiliate/discount-code', 'My Discount Code', Ticket),
     item('/affiliate/links', 'Link Generator', Link2),
@@ -98,7 +100,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
     item('/affiliate/marketing', 'Marketing Tools', Megaphone),
     item('/affiliate/trainings', 'Trainings', Video),
     item('/affiliate/discounts', 'Discounts', Tag),
-    item('/affiliate/commission', 'Commission', BadgePercent),
+    item('/affiliate/commission', 'Package Commission', BadgePercent),
     item('/affiliate/rewards', 'Rewards', Gift),
     item('/affiliate/profile', 'Profile', User),
     item('/affiliate/upgrade', 'Upgrade Plan', Gem),
