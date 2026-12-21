@@ -259,7 +259,7 @@ export default function HomePage() {
                   <div className="relative overflow-hidden">
                     <CourseThumb
                       title={pkg.name}
-                      src={pkg.courses.find((item) => item.thumbnail)?.thumbnail}
+                      src={pkg.thumbnail || pkg.courses.find((item) => item.thumbnail)?.thumbnail}
                       className="h-40 w-full transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transform-none"
                     />
                     <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-canvas-soft/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-900 shadow-sm">

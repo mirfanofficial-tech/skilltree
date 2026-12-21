@@ -1,4 +1,4 @@
-/** A course's cover image: paste a link to a picture kept elsewhere, or upload one. */
+/** A course or package cover image: paste a link to a picture kept elsewhere, or upload one. */
 import { useRef, useState, type ChangeEvent } from 'react';
 import { ImagePlus, Info, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,7 @@ export function ThumbnailField({
   preview,
   onChange,
   onBusy,
+  noun = 'course',
 }: {
   /** What is stored: an https link or an uploaded file name. */
   value: string;
@@ -20,6 +21,8 @@ export function ThumbnailField({
   preview: string;
   onChange: (key: string, url: string) => void;
   onBusy: (busy: boolean) => void;
+  /** What the picture belongs to, for the wording. */
+  noun?: 'course' | 'package';
 }) {
   const [link, setLink] = useState('');
   const [working, setWorking] = useState(false);
@@ -73,7 +76,7 @@ export function ThumbnailField({
         <div className="relative w-full max-w-xs">
           <img
             src={preview}
-            alt="Course thumbnail preview"
+            alt={`${noun} thumbnail preview`}
             referrerPolicy="no-referrer"
             className="aspect-video w-full rounded-xl border border-slate-200 object-cover dark:border-slate-700"
           />
@@ -87,7 +90,7 @@ export function ThumbnailField({
           </button>
         </div>
       ) : (
-        <p className="text-sm text-slate-500">No thumbnail yet. The course shows generated artwork until you add one.</p>
+        <p className="text-sm text-slate-500">No thumbnail yet. The {noun} shows generated artwork until you add one.</p>
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
@@ -132,7 +135,7 @@ export function ThumbnailField({
             <ol className="mt-1 list-decimal space-y-1 pl-5">
               <li>Press Upload and choose the picture from your computer or phone.</li>
               <li>Wait for the preview to appear above.</li>
-              <li>Press Save changes (or Create course) at the bottom of the page.</li>
+              <li>Press Save changes (or Create {noun}) at the bottom of the page.</li>
             </ol>
           </div>
           <div>
@@ -143,12 +146,12 @@ export function ThumbnailField({
               <li>Press Save changes at the bottom of the page.</li>
             </ol>
             <p className="mt-1 text-xs text-slate-500">
-              If the picture is later removed from the other website, the course shows its plain artwork again. Uploading keeps a copy on this site.
+              If the picture is later removed from the other website, the {noun} shows its plain artwork again. Uploading keeps a copy on this site.
             </p>
           </div>
           <div>
             <p className="font-semibold text-slate-800 dark:text-slate-100">Change or remove</p>
-            <p className="mt-1">Press the red × on the preview to remove it, then add a new one and save. A course with no thumbnail shows colourful generated artwork.</p>
+            <p className="mt-1">Press the red × on the preview to remove it, then add a new one and save. A {noun} with no thumbnail shows colourful generated artwork.</p>
           </div>
         </div>
       </details>

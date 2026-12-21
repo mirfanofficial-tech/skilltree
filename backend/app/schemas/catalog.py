@@ -101,6 +101,7 @@ class PackageCreateIn(BaseModel):
     commission_rate: Decimal = Field(ge=0, le=100)
     network_marketing: bool = False
     team_commission_rate: Decimal = Field(default=Decimal("0.00"), ge=0, le=100)
+    thumbnail_url: str | None = None
     is_active: bool = True
     featured: bool = False
     sort_order: int = 0
@@ -121,6 +122,7 @@ class PackageUpdateIn(BaseModel):
     commission_rate: Decimal | None = Field(default=None, ge=0, le=100)
     network_marketing: bool | None = None
     team_commission_rate: Decimal | None = Field(default=None, ge=0, le=100)
+    thumbnail_url: str | None = None
     is_active: bool | None = None
     featured: bool | None = None
     sort_order: int | None = None

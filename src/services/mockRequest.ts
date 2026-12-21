@@ -1274,6 +1274,8 @@ export async function mockRequest<T>(
       commissionPercent: Number(input.commissionPercent),
       networkMarketing: Boolean(input.networkMarketing),
       teamCommissionPercent: Number(input.teamCommissionPercent || 0),
+      thumbnail: input.thumbnail || '',
+      thumbnailKey: input.thumbnail || '',
       courseIds: input.courseIds || [],
       courses: [],
       status: input.status,
@@ -1301,6 +1303,8 @@ export async function mockRequest<T>(
       commissionPercent: Number(body?.commissionPercent),
       networkMarketing: Boolean(body?.networkMarketing),
       teamCommissionPercent: Number(body?.teamCommissionPercent || 0),
+      thumbnail: body && 'thumbnail' in body ? body.thumbnail || '' : pkg.thumbnail,
+      thumbnailKey: body && 'thumbnail' in body ? body.thumbnail || '' : pkg.thumbnailKey,
       sortOrder: Number(body?.sortOrder),
       updatedAt: new Date().toISOString(),
     });

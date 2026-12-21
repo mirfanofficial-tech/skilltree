@@ -30,6 +30,8 @@ class Package(UUIDMixin, TimestampMixin, Base):
     team_commission_rate: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), default=Decimal("0.00"), nullable=False
     )
+    # An https link, or the name of a picture uploaded in Admin (same store as course thumbnails).
+    thumbnail_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True, nullable=False)
     featured: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

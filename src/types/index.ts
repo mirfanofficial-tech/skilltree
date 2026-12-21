@@ -114,6 +114,9 @@ export interface Package {
   networkMarketing: boolean;
   /** Team commission is 0-100 and is paid to the upline team. */
   teamCommissionPercent: number;
+  /** Cover picture address, and what is stored for it (a link or an uploaded file name). */
+  thumbnail?: string;
+  thumbnailKey?: string;
   courseIds: string[];
   courses: Course[];
   status: PackageStatus;
@@ -380,6 +383,7 @@ export interface PackageInput {
   commissionPercent: number;
   networkMarketing: boolean;
   teamCommissionPercent: number;
+  thumbnail?: string;
   courseIds: string[];
   status: PackageStatus;
   featured: boolean;

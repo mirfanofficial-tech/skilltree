@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { PackageInput } from '@/types';
 import { adminService } from '@/services/adminService';
 import { catalogService } from '@/services/catalogService';
+import { ThumbnailField } from '@/components/admin/ThumbnailField';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Checkbox, FormField, Input, Select, Textarea } from '@/components/ui/FormField';
@@ -120,6 +121,7 @@ export default function PackageFormPage() {
 
   useEffect(() => {
     if (!existingPackage) return;
+    setThumbnail({ key: existingPackage.thumbnailKey ?? '', url: existingPackage.thumbnail ?? '' });
     reset({
       name: existingPackage.name,
       slug: existingPackage.slug,
@@ -149,10 +151,14 @@ export default function PackageFormPage() {
     onError: (err: Error) => notify.error(err.message || 'Could not save the package.'),
   });
 
+  const [thumbnail, setThumbnail] = useState({ key: '', url: '' });
+  const [uploading, setUploading] = useState(false);
+
   const onSubmit = (values: FormValues) => {
     const { teamCommissionEnabled: enabled, ...rest } = values;
     const payload: PackageInput = {
       ...rest,
+      thumbnail: thumbnail.key,
       teamCommissionPercent: enabled ? values.teamCommissionPercent : 0,
     };
     mutation.mutate(payload);
@@ -212,6 +218,16 @@ export default function PackageFormPage() {
                   <Input id="pkg-slug" {...register('slug')} placeholder="career-accelerator" />
                 </FormField>
               </div>
+
+              <FormField label="Thumbnail" htmlFor="pkg-thumbnail" hint="Shown on package cards, the package page and shared links.">
+                <ThumbnailField
+                  noun="package"
+                  value={thumbnail.key}
+                  preview={thumbnail.url}
+                  onChange={(key, url) => setThumbnail({ key, url })}
+                  onBusy={setUploading}
+                />
+              </FormField>
 
               <FormField label="Description" htmlFor="pkg-description" required error={errors.description?.message}>
                 <Textarea
@@ -324,7 +340,7 @@ export default function PackageFormPage() {
               </div>
 
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-5 dark:border-slate-800">
-                <Button type="submit" loading={mutation.isPending}>
+                <Button type="submit" loading={mutation.isPending} disabled={uploading}>
                   <Save className="h-4 w-4" /> {isEditing ? 'Save changes' : 'Create package'}
                 </Button>
                 <Link to="/admin/packages" className={buttonClasses('ghost', 'md')}>

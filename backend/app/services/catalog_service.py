@@ -122,6 +122,7 @@ async def create_package(db: AsyncSession, data: PackageCreateIn) -> Package:
         commission_rate=data.commission_rate,
         network_marketing=data.network_marketing,
         team_commission_rate=data.team_commission_rate,
+        thumbnail_url=data.thumbnail_url,
         is_active=data.is_active,
         featured=data.featured,
         sort_order=data.sort_order,

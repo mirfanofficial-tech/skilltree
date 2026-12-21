@@ -144,6 +144,7 @@ async def page(path: str, db: AsyncSession = Depends(get_db)):
     if len(parts) == 2 and parts[0] == "packages":
         package = await db.scalar(select(Package).where(Package.slug == parts[1], Package.is_active.is_(True)))
         if package is not None:
+            image = _image_url("course", package.thumbnail_url)
             data = {
                 "@context": "https://schema.org",
                 "@type": "Product",
@@ -151,8 +152,10 @@ async def page(path: str, db: AsyncSession = Depends(get_db)):
                 "description": _short(package.description, 300),
                 "offers": {"@type": "Offer", "price": f"{package.price:.2f}", "priceCurrency": package.currency, "availability": "https://schema.org/InStock", "url": f"{_base()}{route}"},
             }
+            if image:
+                data["image"] = image
             return _html(
-                _document(path=route, title=f"{package.name} | {NAME}", description=package.description or DEFAULT_DESCRIPTION, data=data, heading=package.name)
+                _document(path=route, title=f"{package.name} | {NAME}", description=package.description or DEFAULT_DESCRIPTION, image=image, data=data, heading=package.name)
             )
     if len(parts) == 2 and parts[0] == "shop":
         product = await db.scalar(select(Product).where(Product.slug == parts[1], Product.is_active.is_(True)))

@@ -360,6 +360,8 @@ def package_out(package: Package, request: Request) -> dict[str, Any]:
         "commissionPercent": money(package.commission_rate),
         "networkMarketing": bool(package.network_marketing),
         "teamCommissionPercent": money(package.team_commission_rate),
+        "thumbnail": course_image_url(request, package.thumbnail_url),
+        "thumbnailKey": package.thumbnail_url or "",
         "courseIds": [str(link.course_id) for link in links],
         "courses": [course_out(link.course, private=False, request=request) for link in links],
         "status": "active" if package.is_active else "inactive",
@@ -1659,6 +1661,13 @@ def package_input(body: dict[str, Any], *, partial: bool = False) -> dict[str, A
         payload["featured"] = bool(body.get("featured"))
     if not partial or "sortOrder" in body:
         payload["sort_order"] = int(body.get("sortOrder") or 0)
+    if not partial or "thumbnail" in body:
+        thumbnail = str(body.get("thumbnail") or "").strip()
+        if thumbnail and not (
+            COURSE_IMAGE_NAME.match(thumbnail) or (thumbnail.startswith("https://") and len(thumbnail) <= 500)
+        ):
+            raise ValidationError("The thumbnail must be an https link or an uploaded image.")
+        payload["thumbnail_url"] = thumbnail or None
     if not partial or "courseIds" in body:
         ids = body.get("courseIds") or body.get("course_ids") or []
         payload["course_ids"] = [uid for item in ids if (uid := as_uuid(item)) is not None]

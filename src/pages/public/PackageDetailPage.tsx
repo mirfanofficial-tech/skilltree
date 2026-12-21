@@ -39,7 +39,7 @@ export default function PackageDetailPage() {
     />
   );
 
-  const cover = pkg?.courses.find((item) => item.thumbnail)?.thumbnail;
+  const cover = pkg?.thumbnail || pkg?.courses.find((item) => item.thumbnail)?.thumbnail;
   return (
     <div className="container-page py-10 sm:py-16">
       {pkg ? (
@@ -113,7 +113,7 @@ export default function PackageDetailPage() {
           <div className="space-y-6">
             <Card className="overflow-hidden">
               <div className="relative">
-                <CourseThumb title={pkg.name} src={pkg.courses.find((item) => item.thumbnail)?.thumbnail} priority className="h-48 w-full rounded-t-2xl sm:h-56" />
+                <CourseThumb title={pkg.name} src={pkg.thumbnail || pkg.courses.find((item) => item.thumbnail)?.thumbnail} priority className="h-48 w-full rounded-t-2xl sm:h-56" />
                 <div className="absolute left-4 top-4 flex flex-wrap gap-2">
                   <StatusBadge status={pkg.status} />
                   {pkg.featured && <PulseBadge><Badge variant="brand">Featured</Badge></PulseBadge>}
@@ -211,9 +211,9 @@ export default function PackageDetailPage() {
                 <Link
                   to={`/checkout/${pkg.slug}`}
                   className={buttonClasses('primary', 'lg', 'mt-7 w-full')}
-                  aria-label={`Buy ${pkg.name}`}
+                  aria-label={`Enroll in ${pkg.name}`}
                 >
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" /> Buy now
+                  <ShoppingBag className="h-4 w-4" aria-hidden="true" /> Enroll now
                 </Link>
                 <Link to="/#faq" className={buttonClasses('ghost', 'sm', 'mt-2 w-full')}>
                   Read the FAQ <ArrowRight className="h-4 w-4" aria-hidden="true" />
