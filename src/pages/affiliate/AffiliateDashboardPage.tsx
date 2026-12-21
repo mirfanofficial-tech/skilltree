@@ -94,7 +94,11 @@ export default function AffiliateDashboardPage() {
         <PageHeader
           eyebrow="Affiliate program"
           title="Affiliate dashboard"
-          description="Track the traffic you send, the packages and products people buy and the commissions you earn."
+          description={
+            hasPackage
+              ? 'Track the traffic you send, the packages and products people buy and the commissions you earn.'
+              : 'Track the products you sell, your commissions and your withdrawals.'
+          }
           actions={
             <>
               {hasPackage ? (
@@ -185,17 +189,25 @@ export default function AffiliateDashboardPage() {
                   <p className="truncate text-sm text-slate-500 dark:text-slate-400">{profile.user.email}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <StatusBadge status={profile.status} />
-                    <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-200">
-                      Code {profile.code}
-                    </span>
                     {hasPackage ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                        <Award className="h-3.5 w-3.5" aria-hidden="true" /> {profile.rank?.name ?? 'Unranked'}
-                      </span>
+                      <>
+                        <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-200">
+                          Package: {data?.packageName ?? 'Active'}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          Code {profile.code}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                          <Award className="h-3.5 w-3.5" aria-hidden="true" /> Rank: {profile.rank?.name ?? 'Unranked'}
+                        </span>
+                      </>
                     ) : (
-                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                        Product seller
-                      </span>
+                      <Link
+                        to="/affiliate/upgrade"
+                        className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300"
+                      >
+                        No package · Product seller
+                      </Link>
                     )}
                   </div>
                 </div>

@@ -138,7 +138,7 @@ const navClass = (active: boolean, compact: boolean) =>
   );
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const reduced = useReducedMotion();
   const location = useLocation();
@@ -147,6 +147,12 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => setOpen(false), [location.pathname]);
+
+  // A package bought since sign-in unlocks the network menu without signing in again.
+  const isAffiliateArea = location.pathname.startsWith('/affiliate');
+  useEffect(() => {
+    if (isAffiliateArea) void refreshUser();
+  }, [isAffiliateArea, refreshUser]);
 
   if (!user) return null;
 

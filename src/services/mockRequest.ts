@@ -295,7 +295,8 @@ function affiliateDashboard(db: MockDatabase, profile: AffiliateProfile): Affili
   const withdrawn = db.payouts
     .filter((item) => item.affiliateId === profile.id && item.status === 'paid')
     .reduce((sum, item) => sum + item.amount, 0);
-  const hasPackage = db.orders.some((order) => order.userId === profile.userId && ['paid', 'approved'].includes(order.status));
+  const ownedOrder = db.orders.find((order) => order.userId === profile.userId && ['paid', 'approved'].includes(order.status));
+  const hasPackage = Boolean(ownedOrder);
   const recentReferrals = [...referrals]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5)
@@ -322,6 +323,7 @@ function affiliateDashboard(db: MockDatabase, profile: AffiliateProfile): Affili
   return {
     profile: clone(profile),
     hasPackage,
+    packageName: ownedOrder?.packageName ?? null,
     periods,
     withdrawn,
     stats: {

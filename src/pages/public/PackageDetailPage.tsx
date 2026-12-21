@@ -11,12 +11,14 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { CourseThumb } from '@/components/ui/CourseThumb';
 import { InfoNote } from '@/components/ui/Misc';
 import { CardSkeleton, EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
+import { useAuth } from '@/hooks/useAuth';
 import { catalogService } from '@/services/catalogService';
 import { errorMessage } from '@/services/errors';
 import { formatCurrency, formatDuration, titleCase } from '@/utils/format';
 
 export default function PackageDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
+  const { user } = useAuth();
   const packageQuery = useQuery({
     queryKey: ['package', slug],
     queryFn: () => catalogService.packageBySlug(slug),
@@ -218,12 +220,14 @@ export default function PackageDetailPage() {
                 <Link to="/#faq" className={buttonClasses('ghost', 'sm', 'mt-2 w-full')}>
                   Read the FAQ <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <div className="mt-6">
-                  <InfoNote tone="info">
-                    Share this package with your referral link to earn a <strong>{pkg.commissionPercent}% one-level commission</strong> on
-                    actual purchases — never for recruiting people.
-                  </InfoNote>
-                </div>
+                {user?.roles.includes('affiliate') && user.hasPackage && (
+                  <div className="mt-6">
+                    <InfoNote tone="info">
+                      Share this package with your referral link to earn a <strong>{pkg.commissionPercent}% one-level commission</strong> on
+                      actual purchases — never for recruiting people.
+                    </InfoNote>
+                  </div>
+                )}
               </CardBody>
             </Card>
           </div>

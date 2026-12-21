@@ -307,7 +307,9 @@ export default function ProfilePage() {
               <div>
                 <p className="font-semibold text-slate-900 dark:text-white">You are an affiliate</p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Share your link, track referrals and request payouts from the affiliate area.
+                  {user?.hasPackage === false
+                    ? 'Sell products and withdraw your earnings from the affiliate area. Buy a package to build your network.'
+                    : 'Share your link, track referrals and request payouts from the affiliate area.'}
                 </p>
               </div>
             </div>

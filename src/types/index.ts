@@ -25,6 +25,8 @@ export interface User {
   affiliateCode?: string;
   /** Whether this person has bought a package. Without one, an affiliate sells products only. */
   hasPackage?: boolean;
+  /** The package they bought, shown on their profile. */
+  packageName?: string | null;
   /** Set for administrators. */
   isSuperAdmin?: boolean;
   permissions?: string[];
@@ -206,6 +208,8 @@ export interface AffiliateProfile {
 export interface AffiliateDashboard {
   profile: AffiliateProfile;
   hasPackage: boolean;
+  /** The most valuable package they bought, if any. */
+  packageName?: string | null;
   /** Commission earned in each window, by the visitor's own clock. */
   periods: { today: number; last7Days: number; last30Days: number; thisYear: number };
   /** Total already paid out to the affiliate. */

@@ -133,3 +133,27 @@ async def test_a_member_uploads_a_profile_picture(client, db_session, tmp_path, 
     assert (await client.get(f"{BASE}/avatars/{url.rsplit('/', 1)[1]}")).status_code == 200
     assert (await client.post(f"{BASE}/users/me/avatar", json={"image": "data:image/png;base64,AAAA"}, headers=headers)).status_code == 422
     assert (await client.post(f"{BASE}/users/me/avatar", json={"image": PNG})).status_code in (401, 403)
+
+
+async def test_network_features_need_a_package_and_the_package_name_is_shown(client, db_session):
+    seller = await create_user(db_session, "plain@example.com")
+    await create_active_affiliate(db_session, seller, "PLAIN1", package=False)
+    package = await create_package(db_session, [await create_course(db_session)], price=Decimal("500"), commission_rate=Decimal("10"))
+    await db_session.commit()
+    headers = auth_headers(seller)
+
+    # No package: no network data, no package name, but the dashboard and payouts still work.
+    assert (await client.get(f"{BASE}/affiliate/referrals", headers=headers)).status_code == 403
+    assert (await client.get(f"{BASE}/affiliate/leaderboard", headers=headers)).status_code == 403
+    dashboard = (await client.get(f"{BASE}/affiliate/dashboard", headers=headers)).json()
+    assert dashboard["hasPackage"] is False and dashboard["packageName"] is None
+    assert (await client.get(f"{BASE}/affiliate/payouts", headers=headers)).status_code == 200
+
+    # After buying, everything opens up and the package is named.
+    await buy(client, db_session, "plain@example.com", package)
+    assert (await client.get(f"{BASE}/affiliate/referrals", headers=headers)).status_code == 200
+    assert (await client.get(f"{BASE}/affiliate/leaderboard", headers=headers)).status_code == 200
+    dashboard = (await client.get(f"{BASE}/affiliate/dashboard", headers=headers)).json()
+    assert dashboard["hasPackage"] is True and dashboard["packageName"] == package.name
+    me = (await client.get(f"{BASE}/users/me", headers=headers)).json()
+    assert me["packageName"] == package.name

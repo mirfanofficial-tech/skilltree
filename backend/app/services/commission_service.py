@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.models.affiliate import Affiliate
 from app.models.commission import Commission, CommissionStatus
 from app.models.order import Order, OrderStatus
+from app.models.package import Package
 from app.models.product import Product
 from app.models.product_order import ProductOrder
 from app.services import setting_service
@@ -72,6 +73,17 @@ async def owns_package(db: AsyncSession, user_id) -> bool:
         await db.scalar(
             select(Order.id).where(Order.user_id == user_id, Order.status == OrderStatus.PAID).limit(1)
         )
+    )
+
+
+async def owned_package_name(db: AsyncSession, user_id) -> str | None:
+    """The name of the most valuable package this person has bought, or None if they have none."""
+    return await db.scalar(
+        select(Package.name)
+        .join(Order, Order.package_id == Package.id)
+        .where(Order.user_id == user_id, Order.status == OrderStatus.PAID)
+        .order_by(Package.price.desc())
+        .limit(1)
     )
 
 

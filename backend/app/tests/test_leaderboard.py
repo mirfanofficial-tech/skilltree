@@ -5,7 +5,7 @@ from app.models.affiliate import Affiliate, AffiliateStatus
 from app.models.order import Order, OrderStatus
 from app.models.package import Package
 from app.models.user import UserRole
-from app.tests.conftest import buy_and_approve, create_user
+from app.tests.conftest import buy_and_approve, create_course, create_package, create_user
 
 BASE = "/api/v1/compat"
 
@@ -22,6 +22,13 @@ async def test_leaderboard_requires_affiliate_account(client, db_session):
     assert (await client.get(f"{BASE}/affiliate/leaderboard", headers=headers)).status_code == 403
 
     assert (await client.post(f"{BASE}/users/me/become-affiliate", headers=headers)).status_code == 201
+    # An affiliate without a package has no network, so no leaderboard either.
+    assert (await client.get(f"{BASE}/affiliate/leaderboard", headers=headers)).status_code == 403
+    from app.tests.test_affiliate_dashboard import buy
+
+    package = await create_package(db_session, [await create_course(db_session)])
+    await db_session.commit()
+    await buy(client, db_session, "board-student@example.com", package)
     response = await client.get(f"{BASE}/affiliate/leaderboard", headers=headers)
     assert response.status_code == 200
     assert response.json() == {"last7Days": [], "last30Days": [], "allTime": []}

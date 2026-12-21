@@ -289,6 +289,7 @@ async def frontend_user(db: AsyncSession, user: User) -> dict[str, Any]:
         "createdAt": iso(user.created_at),
         "affiliateCode": affiliate.referral_code if affiliate else None,
         "hasPackage": await commission_service.owns_package(db, user.id) if affiliate else False,
+        "packageName": await commission_service.owned_package_name(db, user.id) if affiliate else None,
     }
 
 
@@ -1370,6 +1371,7 @@ async def affiliate_dashboard(
     return {
         "profile": profile,
         "hasPackage": await commission_service.owns_package(db, current_user.id),
+        "packageName": await commission_service.owned_package_name(db, current_user.id),
         "periods": await earning_periods(db, affiliate_with_user.id, tzOffset),
         "withdrawn": await withdrawn_total(db, affiliate_with_user.id),
         "stats": {
@@ -1430,6 +1432,12 @@ async def leaderboard_rows(
     ]
 
 
+async def require_package(db: AsyncSession, user: User) -> None:
+    """Network features (referrals, leaderboard) are for affiliates who have bought a package."""
+    if not await commission_service.owns_package(db, user.id):
+        raise ForbiddenError("Buy a package to unlock your network.")
+
+
 @router.get("/affiliate/leaderboard")
 async def affiliate_leaderboard(
     current_user: User = Depends(get_current_user),
@@ -1437,6 +1445,7 @@ async def affiliate_leaderboard(
 ):
     if await db.scalar(select(Affiliate.id).where(Affiliate.user_id == current_user.id)) is None:
         raise ForbiddenError("Affiliate account required.")
+    await require_package(db, current_user)
     return {
         "last7Days": await leaderboard_rows(db, current_user.id, days=7),
         "last30Days": await leaderboard_rows(db, current_user.id, days=30),
@@ -1455,6 +1464,7 @@ async def affiliate_referrals(
     affiliate = await db.scalar(select(Affiliate).where(Affiliate.user_id == current_user.id))
     if affiliate is None:
         return paginated([], 0, paging)
+    await require_package(db, current_user)
     rows = await referral_rows(db, affiliate.id)
     if status_filter:
         rows = [row for row in rows if row["status"] == status_filter]
