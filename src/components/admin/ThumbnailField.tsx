@@ -1,6 +1,6 @@
 /** A course's cover image: paste a link to a picture kept elsewhere, or upload one. */
 import { useRef, useState, type ChangeEvent } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { ImagePlus, Info, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/FormField';
 import { adminService } from '@/services/adminService';
@@ -110,7 +110,48 @@ export function ThumbnailField({
         </Button>
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => void upload(event)} />
       </div>
-      <p className="text-xs text-slate-500">Wide pictures about 16:9 look best. JPG, PNG or WebP.</p>
+      <details className="group rounded-xl border border-slate-200 bg-slate-50 text-sm dark:border-slate-700 dark:bg-slate-900/50">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-medium text-slate-700 dark:text-slate-200">
+          <Info className="h-4 w-4 text-brand-600" aria-hidden="true" />
+          How to add a thumbnail
+          <span className="ml-auto text-xs font-normal text-slate-500 group-open:hidden">Show</span>
+          <span className="ml-auto hidden text-xs font-normal text-slate-500 group-open:inline">Hide</span>
+        </summary>
+        <div className="space-y-3 border-t border-slate-200 px-4 py-3 text-slate-600 dark:border-slate-700 dark:text-slate-300">
+          <div>
+            <p className="font-semibold text-slate-800 dark:text-slate-100">Picture to use</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>Wide, 16:9 shape, for example 1280 × 720 pixels. Other shapes are cropped to fit the cards.</li>
+              <li>JPG, PNG or WebP, up to 2 MB. Uploaded pictures are shrunk to web size for you.</li>
+              <li>Keep the main subject and any text in the middle, because card edges are trimmed.</li>
+              <li>Use only pictures you own or have the right to use.</li>
+            </ul>
+          </div>
+          <div>
+            <p className="font-semibold text-slate-800 dark:text-slate-100">Option 1: upload</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              <li>Press Upload and choose the picture from your computer or phone.</li>
+              <li>Wait for the preview to appear above.</li>
+              <li>Press Save changes (or Create course) at the bottom of the page.</li>
+            </ol>
+          </div>
+          <div>
+            <p className="font-semibold text-slate-800 dark:text-slate-100">Option 2: paste a link</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              <li>Open the picture where it is stored, right-click it and choose Copy image address.</li>
+              <li>Paste the link into the box and press Use link. It must start with https:// and open as a picture on its own, not as a web page.</li>
+              <li>Press Save changes at the bottom of the page.</li>
+            </ol>
+            <p className="mt-1 text-xs text-slate-500">
+              If the picture is later removed from the other website, the course shows its plain artwork again. Uploading keeps a copy on this site.
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold text-slate-800 dark:text-slate-100">Change or remove</p>
+            <p className="mt-1">Press the red × on the preview to remove it, then add a new one and save. A course with no thumbnail shows colourful generated artwork.</p>
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
