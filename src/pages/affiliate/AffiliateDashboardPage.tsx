@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -179,10 +180,20 @@ export default function AffiliateDashboardPage() {
           )}
 
           <SectionReveal index={0} aria-labelledby="affiliate-me-heading">
-            <Card>
+            <Card className="relative overflow-hidden">
+              {hasPackage && (
+                // Corner ribbon naming the member's package.
+                <div className="pointer-events-none absolute right-0 top-0 h-[132px] w-[132px] overflow-hidden" aria-hidden="true">
+                  <div className="absolute right-[-52px] top-[28px] w-[210px] rotate-45 bg-gradient-to-r from-rose-600 to-red-700 py-1 text-center shadow-md">
+                    <span className="block truncate px-10 text-[11px] font-extrabold uppercase tracking-wide text-white">
+                      {data?.packageName ?? 'Member'}
+                    </span>
+                  </div>
+                </div>
+              )}
               <CardBody className="flex flex-col gap-5 sm:flex-row sm:items-center">
                 <AvatarPicker />
-                <div className="min-w-0 flex-1">
+                <div className={clsx('min-w-0 flex-1', hasPackage && 'sm:pr-14')}>
                   <h2 id="affiliate-me-heading" className="truncate text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                     {user?.name ?? profile.user.name}
                   </h2>
@@ -191,9 +202,7 @@ export default function AffiliateDashboardPage() {
                     <StatusBadge status={profile.status} />
                     {hasPackage ? (
                       <>
-                        <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-200">
-                          Package: {data?.packageName ?? 'Active'}
-                        </span>
+                        <span className="sr-only">Package: {data?.packageName ?? 'Active'}</span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                           <Award className="h-3.5 w-3.5" aria-hidden="true" /> Rank: {profile.rank?.name ?? 'Unranked'}
                         </span>

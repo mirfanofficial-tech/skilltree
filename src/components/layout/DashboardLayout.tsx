@@ -107,7 +107,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
     item('/admin', 'Overview', Gauge, true),
     item('/admin/packages', 'Packages', Package),
     item('/admin/courses', 'Courses & lessons', BookOpen),
-    item('/admin/products', 'Products', ShoppingBag),
+    item('/admin/products', 'Sell Products', ShoppingBag),
     item('/admin/product-orders', 'Product orders', Truck),
     item('/admin/shop-reports', 'Shop reports', ChartColumn),
     item('/admin/leads', 'Leads', Inbox),
