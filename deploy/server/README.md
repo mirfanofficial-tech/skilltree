@@ -46,10 +46,10 @@ Optional. Without these keys the checkout only offers the manual methods
 | `SAFEPAY_API_KEY` | public key from the Safepay dashboard |
 | `SAFEPAY_SECRET_KEY` | secret key, never commit it |
 | `SAFEPAY_WEBHOOK_SECRET` | shared secret of the webhook endpoint |
-| `SITE_URL` | `https://skilltree.sofnexa.online` (where buyers return to) |
+| `SITE_URL` | `https://skillstree.online` (where buyers return to) |
 
 In the Safepay dashboard add a webhook endpoint pointing to
-`https://skilltree.sofnexa.online/api/v1/compat/payments/safepay/webhook`
+`https://skillstree.online/api/v1/compat/payments/safepay/webhook`
 for the payment-succeeded event. Orders are also confirmed when the buyer
 returns to the site, so a missed webhook does not lose a payment.
 
