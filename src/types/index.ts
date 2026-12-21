@@ -134,7 +134,10 @@ export interface Order {
   userId: string;
   packageId: string;
   packageName: string;
+  /** What the student pays, after any discount. */
   amount: number;
+  discountCode?: string | null;
+  discountAmount?: number;
   currency: string;
   commissionAmount: number;
   affiliateId?: string;
@@ -377,6 +380,38 @@ export interface Invoice {
     email: string;
     address: string;
   };
+}
+
+export interface DiscountCode {
+  id: string;
+  code: string;
+  kind: 'percent' | 'fixed';
+  value: number;
+  isActive: boolean;
+  expiresAt: string | null;
+  maxUses: number | null;
+  usedCount: number;
+  packageId: string | null;
+  packageName: string | null;
+  createdAt: string;
+}
+
+export interface DiscountInput {
+  code: string;
+  kind: 'percent' | 'fixed';
+  value: number;
+  isActive: boolean;
+  expiresAt: string | null;
+  maxUses: number | null;
+  packageId: string | null;
+}
+
+export interface DiscountCheck {
+  valid: boolean;
+  code?: string;
+  discount?: number;
+  total?: number;
+  message: string;
 }
 
 export interface PackageInput {

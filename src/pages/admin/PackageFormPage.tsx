@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
@@ -9,11 +9,13 @@ import type { PackageInput } from '@/types';
 import { adminService } from '@/services/adminService';
 import { catalogService } from '@/services/catalogService';
 import { ThumbnailField } from '@/components/admin/ThumbnailField';
+import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
-import { Checkbox, FormField, Input, Select, Textarea } from '@/components/ui/FormField';
+import { Checkbox, FormField, Input, Select } from '@/components/ui/FormField';
 import { InfoNote, PageHeader } from '@/components/ui/Misc';
 import { ErrorState, PageLoading, Skeleton } from '@/components/ui/States';
+import { plainText } from '@/utils/richText';
 import { notify } from '@/utils/toast';
 import { slugify } from '@/utils/format';
 
@@ -24,7 +26,7 @@ const schema = z.object({
     .trim()
     .min(1, 'Slug is required.')
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens.'),
-  description: z.string().trim().min(10, 'Add a short description (at least 10 characters).'),
+  description: z.string().refine((value) => plainText(value).length >= 10, 'Add a short description (at least 10 characters).'),
   price: z.number({ invalid_type_error: 'Enter a valid price.' }).min(0, 'Price cannot be negative.'),
   commissionPercent: z
     .number({ invalid_type_error: 'Enter a commission percentage.' })
@@ -89,6 +91,7 @@ export default function PackageFormPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setValue,
@@ -230,11 +233,12 @@ export default function PackageFormPage() {
               </FormField>
 
               <FormField label="Description" htmlFor="pkg-description" required error={errors.description?.message}>
-                <Textarea
-                  id="pkg-description"
-                  rows={4}
-                  {...register('description')}
-                  placeholder="What is included and who is it for?"
+                <Controller
+                  control={control}
+                  name="description"
+                  render={({ field }) => (
+                    <RichTextEditor id="pkg-description" value={field.value} onChange={field.onChange} invalid={Boolean(errors.description)} placeholder="What is included and who is it for?" />
+                  )}
                 />
               </FormField>
 

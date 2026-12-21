@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/Misc';
 import { formatDuration } from '@/utils/format';
 import { catalogService } from '@/services/catalogService';
 import { errorMessage } from '@/services/errors';
+import { plainText } from '@/utils/richText';
 
 export default function BlogsPage() {
   const blogQuery = useQuery({
@@ -72,7 +73,7 @@ export default function BlogsPage() {
                           </Link>
                         </h2>
                         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-500 dark:text-ink-300">
-                          {course.description}
+                          {plainText(course.description)}
                         </p>
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4 text-[11px] font-medium text-ink-500 dark:border-ink-800 dark:text-ink-400">
                           <span>{course.lessons.length} lessons · {formatDuration(totalSeconds)}</span>

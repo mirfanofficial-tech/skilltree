@@ -41,6 +41,7 @@ from app.core.payments import (
 )
 from app.core.permissions import has_permission, permissions_of
 from app.core.rate_limit import rate_limiter
+from app.core.richtext import clean_html
 from app.core.storage import storage
 from app.db.session import get_db
 from app.models.affiliate import Affiliate, AffiliateStatus
@@ -410,6 +411,8 @@ def order_out(order: Order, request: Request) -> dict[str, Any]:
         "packageId": str(order.package_id),
         "packageName": order.package.name if order.package else "",
         "amount": money(order.amount),
+        "discountCode": order.discount_code,
+        "discountAmount": money(order.discount_amount),
         "currency": order.currency,
         "commissionAmount": commission_amount,
         "affiliateId": str(order.affiliate_id) if order.affiliate_id else None,
@@ -1077,7 +1080,11 @@ async def create_order(
     order = await order_service.create_order(
         db,
         current_user,
-        OrderCreateIn(package_id=package.id, ref_code=str(ref) if ref else None),
+        OrderCreateIn(
+            package_id=package.id,
+            ref_code=str(ref) if ref else None,
+            discount_code=str(body.get("discountCode") or "") or None,
+        ),
     )
     order.notes = str(body.get("notes") or "")[:1000] or None
 
@@ -1684,7 +1691,7 @@ def package_input(body: dict[str, Any], *, partial: bool = False) -> dict[str, A
     if not partial or "slug" in body:
         payload["slug"] = str(body.get("slug") or "")
     if not partial or "description" in body:
-        payload["description"] = str(body.get("description") or "")
+        payload["description"] = clean_html(str(body.get("description") or ""))
     if not partial or "price" in body:
         payload["price"] = Decimal(str(body.get("price") or 0))
     if not partial or "commissionPercent" in body:
@@ -1834,7 +1841,7 @@ def course_input(body: dict[str, Any], *, partial: bool = False) -> dict[str, An
             value = body.get(key)
             if value is None and partial:
                 continue
-            payload[target] = str(value or "")
+            payload[target] = clean_html(str(value or "")) if key == "description" else str(value or "")
     if not partial or "thumbnail" in body:
         thumbnail = str(body.get("thumbnail") or "").strip()
         if thumbnail and not (

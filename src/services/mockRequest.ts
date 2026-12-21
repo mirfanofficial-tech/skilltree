@@ -7,6 +7,7 @@
  */
 import { seedDatabase, type MockDatabase } from '@/data/seed';
 import type {
+  DiscountCode,
   AffiliateDashboard,
   AffiliateProfile,
   AuditLog,
@@ -917,6 +918,56 @@ export async function mockRequest<T>(
     return clone(profile) as T;
   }
 
+  // ---------- Discount codes ----------
+  const holder = db as MockDatabase & { discounts?: DiscountCode[] };
+  holder.discounts ??= [
+    { id: 'd_welcome', code: 'WELCOME10', kind: 'percent', value: 10, isActive: true, expiresAt: null, maxUses: null, usedCount: 0, packageId: null, packageName: null, createdAt: new Date().toISOString() },
+  ];
+  const discounts = holder.discounts;
+  const priceOff = (row: DiscountCode, price: number) => Math.min(row.kind === 'percent' ? Number(((price * row.value) / 100).toFixed(2)) : row.value, price);
+  const usable = (code: unknown, packageId: unknown) => {
+    const row = discounts.find((item) => item.code === String(code || '').trim().toUpperCase());
+    const pkg = db.packages.find((item) => item.id === packageId || item.slug === packageId);
+    if (!row || !row.isActive || !pkg) return { error: 'That discount code is not valid.' };
+    if (row.expiresAt && new Date(row.expiresAt) < new Date()) return { error: 'That discount code has expired.' };
+    if (row.maxUses !== null && row.usedCount >= row.maxUses) return { error: 'That discount code has been fully used.' };
+    if (row.packageId && row.packageId !== pkg.id) return { error: 'That discount code does not apply to this package.' };
+    return { row, pkg, off: priceOff(row, pkg.price) };
+  };
+  if (path === '/discounts/check' && method === 'POST') {
+    const found = usable(body?.code, body?.packageId);
+    if ('error' in found) return { valid: false, message: found.error } as T;
+    return { valid: true, code: found.row.code, discount: found.off, total: found.pkg.price - found.off, message: 'Discount applied.' } as T;
+  }
+  if (path === '/admin/discounts' && method === 'GET') return discounts as T;
+  if (path === '/admin/discounts' && method === 'POST') {
+    const code = String(body?.code || '').trim().toUpperCase();
+    if (discounts.some((item) => item.code === code)) fail('That code already exists.', 409);
+    const row: DiscountCode = {
+      id: `d_${Date.now()}`, code, kind: body?.kind === 'fixed' ? 'fixed' : 'percent', value: Number(body?.value), isActive: body?.isActive !== false,
+      expiresAt: body?.expiresAt || null, maxUses: body?.maxUses ?? null, usedCount: 0, packageId: body?.packageId || null,
+      packageName: db.packages.find((item) => item.id === body?.packageId)?.name ?? null, createdAt: new Date().toISOString(),
+    };
+    discounts.push(row);
+    saveDb(db);
+    return row as T;
+  }
+  const discountPath = path.match(/^\/admin\/discounts\/([^/]+)$/);
+  if (discountPath) {
+    const row = discounts.find((item) => item.id === discountPath[1]);
+    if (!row) fail('Discount code not found.', 404);
+    if (method === 'DELETE') {
+      discounts.splice(discounts.indexOf(row), 1);
+      saveDb(db);
+      return { deleted: true } as T;
+    }
+    if (method === 'PUT') {
+      Object.assign(row, { ...body, code: String(body?.code || row.code).toUpperCase(), packageName: db.packages.find((item) => item.id === body?.packageId)?.name ?? null });
+      saveDb(db);
+      return row as T;
+    }
+  }
+
   // ---------- Orders, invoices and enrollments ----------
   if (path === '/orders' && method === 'POST') {
     const user = currentUser(db);
@@ -928,15 +979,27 @@ export async function mockRequest<T>(
     if (!body?.proofUrl) fail('Upload an image of your payment receipt.', 422);
     const methodType: PaymentMethodType = requestedMethod;
     const affiliate = resolveAffiliate(db, body?.affiliateCode);
+    let off = 0;
+    let usedCode: string | null = null;
+    if (body?.discountCode) {
+      const found = usable(body.discountCode, pkg.id);
+      if ('error' in found) fail(found.error ?? 'Invalid code.', 422);
+      off = found.off;
+      usedCode = found.row.code;
+      found.row.usedCount += 1;
+    }
+    const payable = pkg.price - off;
     const order: Order = {
       id: `o_${Date.now()}`,
       number: `SOF-${db.orders.length + 1001}`,
       userId: user.id,
       packageId: pkg.id,
       packageName: pkg.name,
-      amount: pkg.price,
+      amount: payable,
+      discountCode: usedCode,
+      discountAmount: off,
       currency: pkg.currency,
-      commissionAmount: affiliate ? Number(((pkg.price * pkg.commissionPercent) / 100).toFixed(2)) : 0,
+      commissionAmount: affiliate ? Number(((payable * pkg.commissionPercent) / 100).toFixed(2)) : 0,
       affiliateId: affiliate?.id,
       affiliateCode: affiliate?.code,
       status: 'pending',

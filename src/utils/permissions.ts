@@ -23,6 +23,7 @@ export const PERMISSION_SECTIONS = [
 const PAGE_SECTIONS: Record<string, string> = {
   '': 'overview',
   packages: 'packages',
+  discounts: 'packages',
   courses: 'courses',
   products: 'products',
   'product-orders': 'product_orders',

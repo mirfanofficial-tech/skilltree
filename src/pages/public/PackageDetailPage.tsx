@@ -15,6 +15,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { catalogService } from '@/services/catalogService';
 import { errorMessage } from '@/services/errors';
 import { formatCurrency, formatDuration, titleCase } from '@/utils/format';
+import { plainText } from '@/utils/richText';
+import { RichText } from '@/components/ui/RichText';
 
 export default function PackageDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -47,7 +49,7 @@ export default function PackageDetailPage() {
       {pkg ? (
         <Seo
           title={`${pkg.name} | SkillsTree`}
-          description={pkg.description}
+          description={plainText(pkg.description)}
           path={`/packages/${pkg.slug}`}
           image={cover || undefined}
           type="product"
@@ -55,7 +57,7 @@ export default function PackageDetailPage() {
             '@context': 'https://schema.org',
             '@type': 'Product',
             name: pkg.name,
-            description: pkg.description,
+            description: plainText(pkg.description),
             ...(cover ? { image: cover } : {}),
             offers: {
               '@type': 'Offer',
@@ -123,7 +125,7 @@ export default function PackageDetailPage() {
               </div>
               <CardBody className="p-6 sm:p-8">
                 <h1 className="text-2xl font-bold tracking-tight text-ink-950 dark:text-white sm:text-3xl">{pkg.name}</h1>
-                <p className="mt-3 leading-relaxed text-ink-600 dark:text-ink-300">{pkg.description}</p>
+                <RichText html={pkg.description} className="mt-3 text-ink-600 dark:text-ink-300" />
 
                 <dl className="mt-6 grid grid-cols-2 gap-4 rounded-xl bg-ink-50 p-4 dark:bg-ink-950/50 sm:grid-cols-3">
                   <div>
@@ -182,7 +184,7 @@ export default function PackageDetailPage() {
                                 {course.title}
                               </Link>
                             </h3>
-                            <p className="mt-1 line-clamp-2 text-sm text-ink-500 dark:text-ink-400">{course.description}</p>
+                            <p className="mt-1 line-clamp-2 text-sm text-ink-500 dark:text-ink-400">{plainText(course.description)}</p>
                           </div>
                           <div className="flex shrink-0 items-center gap-4 text-xs text-ink-500 dark:text-ink-400 sm:flex-col sm:items-end sm:gap-1">
                             <span>{course.lessons.length} lessons</span>

@@ -18,6 +18,8 @@ import { errorMessage } from '@/services/errors';
 import type { Lesson } from '@/types';
 import { formatDuration, titleCase } from '@/utils/format';
 import { getEmbedUrl, isPlayableVideo } from '@/utils/video';
+import { plainText } from '@/utils/richText';
+import { RichText } from '@/components/ui/RichText';
 
 /** Inline player for free preview lessons only; full access requires enrollment. */
 function PreviewPlayer({ lesson }: { lesson: Lesson }) {
@@ -79,14 +81,14 @@ export default function CourseDetailPage() {
       {course ? (
         <Seo
           title={`${course.title} | SkillsTree`}
-          description={course.description}
+          description={plainText(course.description)}
           path={`/courses/${course.slug}`}
           image={course.thumbnail || undefined}
           jsonLd={{
             '@context': 'https://schema.org',
             '@type': 'Course',
             name: course.title,
-            description: course.description,
+            description: plainText(course.description),
             provider: { '@type': 'Organization', name: 'SkillsTree', sameAs: 'https://skillstree.online' },
             ...(course.thumbnail ? { image: course.thumbnail } : {}),
           }}
@@ -148,7 +150,7 @@ export default function CourseDetailPage() {
                 <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink-950 dark:text-white sm:text-3xl">
                   {course.title}
                 </h1>
-                <p className="mt-3 leading-relaxed text-ink-600 dark:text-ink-300">{course.description}</p>
+                <RichText html={course.description} className="mt-3 text-ink-600 dark:text-ink-300" />
                 <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm">
                   <div className="flex items-center gap-2 text-ink-600 dark:text-ink-300">
                     <GraduationCap className="h-4 w-4 text-brand-500" aria-hidden="true" />

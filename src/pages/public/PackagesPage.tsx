@@ -16,6 +16,7 @@ import { CardSkeleton, EmptyState, ErrorState } from '@/components/ui/States';
 import { useDebounce } from '@/hooks/useDebounce';
 import { catalogService } from '@/services/catalogService';
 import { errorMessage } from '@/services/errors';
+import { plainText } from '@/utils/richText';
 
 interface ComparisonRow {
   feature: string;
@@ -37,7 +38,7 @@ export default function PackagesPage() {
     (pkg) =>
       !term ||
       pkg.name.toLowerCase().includes(term) ||
-      pkg.description.toLowerCase().includes(term) ||
+      plainText(pkg.description).toLowerCase().includes(term) ||
       pkg.courses.some((course) => course.title.toLowerCase().includes(term)),
   );
 
@@ -207,7 +208,7 @@ export default function PackagesPage() {
                             {pkg.name}
                           </h2>
                           <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-500 dark:text-ink-300">
-                            {pkg.description}
+                            {plainText(pkg.description)}
                           </p>
 
                           <div className="mt-4">

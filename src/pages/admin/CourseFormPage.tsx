@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
@@ -10,10 +10,12 @@ import { adminService } from '@/services/adminService';
 import { LessonManager } from '@/components/admin/LessonManager';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
-import { FormField, Input, Select, Textarea } from '@/components/ui/FormField';
+import { FormField, Input, Select } from '@/components/ui/FormField';
 import { InfoNote, PageHeader } from '@/components/ui/Misc';
 import { ErrorState, PageLoading } from '@/components/ui/States';
+import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { ThumbnailField } from '@/components/admin/ThumbnailField';
+import { plainText } from '@/utils/richText';
 import { notify } from '@/utils/toast';
 import { slugify } from '@/utils/format';
 
@@ -24,7 +26,7 @@ const schema = z.object({
     .trim()
     .min(1, 'Slug is required.')
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens.'),
-  description: z.string().trim().min(10, 'Add a short description (at least 10 characters).'),
+  description: z.string().refine((value) => plainText(value).length >= 10, 'Add a short description (at least 10 characters).'),
   category: z.string().trim().min(1, 'Enter a category.'),
   level: z.enum(['beginner', 'intermediate', 'advanced']),
   instructor: z.string().trim().min(2, 'Enter the instructor name.'),
@@ -63,6 +65,7 @@ export default function CourseFormPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setValue,
@@ -227,7 +230,13 @@ export default function CourseFormPage() {
               </FormField>
 
               <FormField label="Description" htmlFor="course-description" required error={errors.description?.message}>
-                <Textarea id="course-description" rows={4} {...register('description')} />
+                <Controller
+                  control={control}
+                  name="description"
+                  render={({ field }) => (
+                    <RichTextEditor id="course-description" value={field.value} onChange={field.onChange} invalid={Boolean(errors.description)} placeholder="Course description" />
+                  )}
+                />
               </FormField>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

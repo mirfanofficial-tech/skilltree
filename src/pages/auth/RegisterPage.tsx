@@ -21,6 +21,7 @@ import { formatCurrency } from '@/utils/format';
 import { getRefCookie } from '@/utils/referral';
 import { tokenStorage } from '@/utils/tokens';
 import { notify } from '@/utils/toast';
+import { plainText } from '@/utils/richText';
 
 const registerSchema = z
   .object({
@@ -34,6 +35,7 @@ const registerSchema = z
       .trim()
       .regex(/^[A-Za-z0-9]{0,20}$/, 'A sponsor code has only letters and numbers.'),
     packageId: z.string(),
+    discountCode: z.string().trim().max(40),
     agree: z.boolean(),
     ...paymentShape,
   })
@@ -49,6 +51,11 @@ const registerSchema = z
   });
 
 type RegisterValues = z.infer<typeof registerSchema>;
+type DiscountState =
+  | { status: 'idle' }
+  | { status: 'checking' }
+  | { status: 'valid'; amount: number; total: number }
+  | { status: 'invalid'; message: string };
 type SponsorState =
   | { status: 'idle' }
   | { status: 'checking' }
@@ -63,6 +70,7 @@ export default function RegisterPage() {
   const refCode = getRefCookie();
   const captcha = useCaptcha();
   const [sponsor, setSponsor] = useState<SponsorState>({ status: 'idle' });
+  const [discount, setDiscount] = useState<DiscountState>({ status: 'idle' });
 
   const packagesQuery = useQuery({
     queryKey: ['packages', 'register'],
@@ -82,6 +90,7 @@ export default function RegisterPage() {
       confirmPassword: '',
       sponsorCode: refCode ?? '',
       packageId: '',
+      discountCode: '',
       agree: false,
       paymentMethod: 'gateway',
       proofUrl: '',
@@ -143,6 +152,31 @@ export default function RegisterPage() {
     return false;
   };
 
+  // A discount belongs to one package, so choosing another one starts again.
+  useEffect(() => {
+    setDiscount({ status: 'idle' });
+  }, [packageId]);
+
+  const applyDiscount = async (code: string): Promise<boolean> => {
+    const value = code.trim();
+    if (!value || !chosen) {
+      setDiscount({ status: 'idle' });
+      return true;
+    }
+    setDiscount({ status: 'checking' });
+    try {
+      const result = await orderService.checkDiscount(value, chosen.id);
+      if (result.valid) {
+        setDiscount({ status: 'valid', amount: result.discount ?? 0, total: result.total ?? chosen.price });
+        return true;
+      }
+      setDiscount({ status: 'invalid', message: result.message });
+    } catch (error) {
+      setDiscount({ status: 'invalid', message: errorMessage(error) });
+    }
+    return false;
+  };
+
   // A code remembered from a referral link is checked straight away.
   useEffect(() => {
     if (refCode) void checkSponsor(refCode);
@@ -157,6 +191,11 @@ export default function RegisterPage() {
     const code = values.sponsorCode.trim().toUpperCase();
     if (code && sponsor.status !== 'valid' && !(await checkSponsor(code))) {
       setError('sponsorCode', { message: 'That sponsor code was not found. Check it, or leave the field empty.' });
+      return;
+    }
+    const discountCode = values.discountCode.trim();
+    if (chosen && discountCode && discount.status !== 'valid' && !(await applyDiscount(discountCode))) {
+      setError('discountCode', { message: 'That discount code cannot be used. Remove it or try another.' });
       return;
     }
     const account = {
@@ -184,6 +223,7 @@ export default function RegisterPage() {
           proofUrl: values.proofUrl,
           paymentReference: values.paymentReference.trim(),
           affiliateCode: code || getRefCookie(),
+          discountCode: discountCode || undefined,
         });
         notify.success(order.checkoutUrl ? 'Account created. Taking you to the payment page…' : 'Account created. Your receipt is waiting for approval.');
         window.location.assign(order.checkoutUrl || `/checkout/success/${order.id}`);
@@ -287,7 +327,7 @@ export default function RegisterPage() {
                   <p className="text-sm text-slate-500">Loading packages…</p>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {[{ id: '', name: 'No package for now', description: 'Join free and sell products. You can buy a package any time.', courses: null as number | null }, ...packages.map((pkg) => ({ id: pkg.id, name: pkg.name, description: pkg.description, courses: pkg.courses.length }))].map((option) => (
+                    {[{ id: '', name: 'No package for now', description: 'Join free and sell products. You can buy a package any time.', courses: null as number | null }, ...packages.map((pkg) => ({ id: pkg.id, name: pkg.name, description: plainText(pkg.description), courses: pkg.courses.length }))].map((option) => (
                       <label
                         key={option.id || 'none'}
                         className={clsx(
@@ -326,12 +366,48 @@ export default function RegisterPage() {
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Purchase summary</p>
                       <p className="mt-1 font-semibold text-slate-900 dark:text-white">{chosen.name}</p>
                     </div>
-                    <p className="text-xl font-bold text-slate-900 dark:text-white">{formatCurrency(chosen.price, chosen.currency)}</p>
+                    <p className="text-xl font-bold text-slate-900 dark:text-white">
+                      {formatCurrency(discount.status === 'valid' ? discount.total : chosen.price, chosen.currency)}
+                    </p>
+                  </div>
+                  <div>
+                    <FormField label="Discount code" htmlFor="register-discount" error={errors.discountCode?.message} hint="Optional.">
+                      <div className="flex gap-2">
+                        <Input
+                          id="register-discount"
+                          autoComplete="off"
+                          autoCapitalize="characters"
+                          placeholder="e.g. WELCOME10"
+                          {...register('discountCode', { onChange: () => setDiscount({ status: 'idle' }) })}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          loading={discount.status === 'checking'}
+                          onClick={() => void applyDiscount(form.getValues('discountCode'))}
+                        >
+                          Apply
+                        </Button>
+                      </div>
+                    </FormField>
+                    {discount.status === 'valid' && (
+                      <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
+                        Discount applied: {formatCurrency(chosen.price, chosen.currency)} − {formatCurrency(discount.amount, chosen.currency)} ={' '}
+                        <strong>{formatCurrency(discount.total, chosen.currency)}</strong>
+                      </p>
+                    )}
+                    {discount.status === 'invalid' && (
+                      <p role="alert" className="mt-2 text-sm text-rose-600 dark:text-rose-400">{discount.message}</p>
+                    )}
                   </div>
                   {methods.length === 0 ? (
                     <InfoNote tone="warning">Payment options are being set up. You can still create the account and pay later.</InfoNote>
                   ) : (
-                    <PaymentFields methods={methods} price={chosen.price} currency={chosen.currency} />
+                    <PaymentFields
+                      methods={methods}
+                      price={discount.status === 'valid' ? discount.total : chosen.price}
+                      currency={chosen.currency}
+                    />
                   )}
                   <InfoNote tone="info">
                     Only pay to the accounts listed above. Your courses unlock once the payment is confirmed.

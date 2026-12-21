@@ -48,6 +48,9 @@ class Order(UUIDMixin, TimestampMixin, Base):
         ForeignKey("affiliates.id"), index=True, nullable=True
     )
     commission_rate_snapshot: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
+    # The code used and what it took off; amount is already the discounted total.
+    discount_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    discount_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

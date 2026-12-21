@@ -11,6 +11,7 @@ from app.api.v1 import (
     compat_captcha,
     compat_content,
     compat_course_images,
+    compat_discounts,
     compat_kyc,
     compat_leads,
     compat_product_reviews,
@@ -46,6 +47,7 @@ router.include_router(compat_products.router)
 router.include_router(seo.router)
 router.include_router(compat_avatars.router)
 router.include_router(compat_course_images.router)
+router.include_router(compat_discounts.router)
 router.include_router(compat_leads.router)
 router.include_router(compat_product_reviews.router)
 router.include_router(compat_shop_orders.router)

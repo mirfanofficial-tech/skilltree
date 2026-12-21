@@ -5,7 +5,6 @@ The site is drawn in the browser, so crawlers get a plain page for each public a
 """
 
 import json
-import re
 from html import escape
 from typing import Any
 
@@ -14,6 +13,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.richtext import plain_text
 from app.db.session import get_db
 from app.models.course import Course
 from app.models.package import Package
@@ -49,7 +49,7 @@ def _base() -> str:
 
 
 def _short(text: str, limit: int = 160) -> str:
-    text = re.sub(r"\s+", " ", text or "").strip()
+    text = plain_text(text)
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 

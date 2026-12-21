@@ -14,7 +14,7 @@ from app.models.package import Package
 from app.models.payment import Payment, PaymentStatus
 from app.models.user import User
 from app.schemas.orders import OrderCreateIn, WebhookIn
-from app.services import commission_service, enrollment_service, rank_service
+from app.services import commission_service, discount_service, enrollment_service, rank_service
 
 
 def _now() -> datetime:
@@ -75,10 +75,18 @@ async def create_order(db: AsyncSession, user: User, data: OrderCreateIn) -> Ord
 
     # Whoever referred this person at sign-up keeps the credit, whatever link they buy from.
     affiliate = await registered_referrer(db, user) or await resolve_affiliate(db, data.ref_code, user.id)
+    discount = Decimal("0.00")
+    code_row = None
+    if data.discount_code and data.discount_code.strip():
+        code_row = await discount_service.find_usable(db, data.discount_code, package, lock=True)
+        discount = discount_service.discount_for(code_row, package.price)
+        code_row.used_count += 1
     order = Order(
         user_id=user.id,
         package_id=package.id,
-        amount=package.price,
+        amount=package.price - discount,
+        discount_code=code_row.code if code_row else None,
+        discount_amount=discount,
         currency=package.currency,
         status=OrderStatus.PENDING,
         affiliate_id=affiliate.id if affiliate else None,

@@ -18,6 +18,7 @@ import { orderService } from '@/services/orderService';
 import { formatCurrency, formatDuration, titleCase } from '@/utils/format';
 import { getRefCookie } from '@/utils/referral';
 import { notify } from '@/utils/toast';
+import { RichText } from '@/components/ui/RichText';
 
 const checkoutSchema = z
   .object({
@@ -190,7 +191,7 @@ export default function CheckoutPage() {
             <CardHeader title="Order summary" />
             <CardBody className="space-y-4">
               <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{pkg.name}</h3>
-              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{pkg.description}</p>
+              <RichText html={pkg.description} className="text-sm text-slate-600 dark:text-slate-300" />
               <ul className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
                 {pkg.courses.length === 0 ? (
                   <li className="text-sm text-slate-500 dark:text-slate-400">Course list coming soon.</li>

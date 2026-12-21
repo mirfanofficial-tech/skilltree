@@ -10,6 +10,7 @@ from app.schemas.common import ORMModel
 class OrderCreateIn(BaseModel):
     package_id: UUID
     ref_code: str | None = Field(default=None, max_length=40)
+    discount_code: str | None = Field(default=None, max_length=40)
 
 
 class OrderOut(ORMModel):

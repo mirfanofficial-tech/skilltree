@@ -6,6 +6,7 @@ from app.models.audit import AuditLog
 from app.models.commission import Commission, CommissionStatus, commission_status_enum
 from app.models.content import CommunityLink, Faq, Review, TeamMember
 from app.models.course import Course, Lesson, LessonProgress
+from app.models.discount import DiscountCode
 from app.models.enrollment import Enrollment
 from app.models.kyc import KycSubmission
 from app.models.lead import Lead
@@ -29,6 +30,7 @@ __all__ = [
     "CommissionStatus",
     "commission_status_enum",
     "Course",
+    "DiscountCode",
     "Lead",
     "Lesson",
     "LessonProgress",

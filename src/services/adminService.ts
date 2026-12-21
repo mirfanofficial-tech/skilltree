@@ -5,6 +5,8 @@ import type {
   AuditLog,
   Course,
   CourseInput,
+  DiscountCode,
+  DiscountInput,
   Order,
   Package,
   PackageInput,
@@ -61,6 +63,10 @@ export const adminService = {
   affiliateReferrals: (id: string, params?: AdminParams) =>
     api.get<Paginated<Referral>>(`/admin/affiliates/${id}/referrals`, params),
 
+  discounts: () => api.get<DiscountCode[]>('/admin/discounts'),
+  createDiscount: (payload: DiscountInput) => api.post<DiscountCode>('/admin/discounts', payload),
+  updateDiscount: (id: string, payload: DiscountInput) => api.put<DiscountCode>(`/admin/discounts/${id}`, payload),
+  deleteDiscount: (id: string) => api.delete<{ deleted: boolean }>(`/admin/discounts/${id}`),
   ranks: () => api.get<RankTier[]>('/admin/ranks'),
   createRank: (payload: RankInput) => api.post<RankTier>('/admin/ranks', payload),
   updateRank: (id: string, payload: RankInput) => api.put<RankTier>(`/admin/ranks/${id}`, payload),

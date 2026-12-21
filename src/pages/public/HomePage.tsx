@@ -37,6 +37,7 @@ import { contentService } from '@/services/contentService';
 import { errorMessage } from '@/services/errors';
 import { formatDuration, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
+import { plainText } from '@/utils/richText';
 
 const START_POPUP_KEY = 'skilltree_start_popup_seen';
 
@@ -277,7 +278,7 @@ export default function HomePage() {
                       {pkg.name}
                     </h3>
                     <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-500 dark:text-ink-300">
-                      {pkg.description}
+                      {plainText(pkg.description)}
                     </p>
                     <div className="mt-5 border-t border-ink-100 pt-4 dark:border-ink-800">
                       <p className="text-[10px] font-medium uppercase tracking-wider text-ink-500">
@@ -370,7 +371,7 @@ export default function HomePage() {
                         </Link>
                       </h3>
                       <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-500 dark:text-ink-300">
-                        {course.description}
+                        {plainText(course.description)}
                       </p>
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4 text-[11px] font-medium text-ink-500 dark:border-ink-800 dark:text-ink-400">
                         <span>{course.lessons.length} lessons · {formatDuration(totalSeconds)}</span>
