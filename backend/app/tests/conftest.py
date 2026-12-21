@@ -134,9 +134,36 @@ async def create_package(
     return package
 
 
-async def create_active_affiliate(db, user: User, code: str = "JORDAN20", *, kyc: bool = True) -> Affiliate:
+async def create_active_affiliate(
+    db, user: User, code: str = "JORDAN20", *, kyc: bool = True, package: bool = True
+) -> Affiliate:
+    """An approved affiliate. By default they own a package, which package commissions require."""
     affiliate = Affiliate(user_id=user.id, referral_code=code, status=AffiliateStatus.ACTIVE)
     db.add(affiliate)
+    if package:
+        owned = Package(
+            name="Own package",
+            slug=f"own-{code.lower()}",
+            description="desc",
+            price=Decimal("0.00"),
+            currency="PKR",
+            commission_rate=Decimal("0.00"),
+            is_active=False,
+            sort_order=99,
+        )
+        db.add(owned)
+        await db.flush()
+        db.add(
+            Order(
+                user_id=user.id,
+                package_id=owned.id,
+                amount=Decimal("0.00"),
+                currency="PKR",
+                status=OrderStatus.PAID,
+                paid_at=datetime.now(UTC),
+                commission_rate_snapshot=Decimal("0.00"),
+            )
+        )
     if kyc:
         db.add(
             KycSubmission(

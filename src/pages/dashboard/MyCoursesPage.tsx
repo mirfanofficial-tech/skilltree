@@ -9,6 +9,7 @@ import { CourseThumb } from '@/components/ui/CourseThumb';
 import { PageHeader, ProgressBar, SearchInput } from '@/components/ui/Misc';
 import { CardSkeleton, EmptyState, ErrorState } from '@/components/ui/States';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
+import { useCourseThumbnails } from '@/hooks/useCourseThumbnails';
 import { useDebounce } from '@/hooks/useDebounce';
 import { userService } from '@/services/userService';
 import type { Enrollment } from '@/types';
@@ -32,6 +33,7 @@ function matchesFilter(enrollment: Enrollment, filter: CourseFilter): boolean {
 
 /** Complete enrollment list with client-side search and progress filtering. */
 export default function MyCoursesPage() {
+  const thumbnails = useCourseThumbnails();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<CourseFilter>('all');
   const debouncedSearch = useDebounce(search, 250);
@@ -129,7 +131,7 @@ export default function MyCoursesPage() {
                 aria-label={`Open ${enrollment.courseTitle}`}
               >
                 <Card className="h-full overflow-hidden transition group-hover:-translate-y-0.5 group-hover:shadow-card">
-                  <CourseThumb title={enrollment.courseTitle} className="h-32 w-full" />
+                  <CourseThumb title={enrollment.courseTitle} src={thumbnails.get(enrollment.courseId)} className="h-32 w-full" />
                   <div className="space-y-4 p-5">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="line-clamp-2 text-base font-semibold text-slate-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-300">

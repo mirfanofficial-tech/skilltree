@@ -13,6 +13,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { FormField, Input, Select, Textarea } from '@/components/ui/FormField';
 import { InfoNote, PageHeader } from '@/components/ui/Misc';
 import { ErrorState, PageLoading } from '@/components/ui/States';
+import { ThumbnailField } from '@/components/admin/ThumbnailField';
 import { notify } from '@/utils/toast';
 import { slugify } from '@/utils/format';
 
@@ -82,6 +83,8 @@ export default function CourseFormPage() {
   });
 
   const [lessons, setLessons] = useState<LessonDraft[]>([]);
+  const [thumbnail, setThumbnail] = useState({ key: '', url: '' });
+  const [uploading, setUploading] = useState(false);
   /** The course already copied into the form, so a refetch cannot undo unsaved typing. */
   const loaded = useRef<string>();
   const title = watch('title');
@@ -104,6 +107,7 @@ export default function CourseFormPage() {
       status: existingCourse.status,
       sortOrder: existingCourse.sortOrder,
     });
+    setThumbnail({ key: existingCourse.thumbnailKey ?? '', url: existingCourse.thumbnail ?? '' });
     setLessons([...existingCourse.lessons].sort((x, y) => x.sortOrder - y.sortOrder));
   }, [existingCourse, reset]);
 
@@ -153,6 +157,7 @@ export default function CourseFormPage() {
       category: values.category,
       level: values.level,
       instructor: values.instructor,
+      thumbnail: thumbnail.key,
       status: values.status,
       sortOrder: values.sortOrder,
       lessons: numbered(lessons),
@@ -212,6 +217,15 @@ export default function CourseFormPage() {
                 </FormField>
               </div>
 
+              <FormField label="Thumbnail" htmlFor="course-thumbnail" hint="Shown on course cards, the course page and shared links.">
+                <ThumbnailField
+                  value={thumbnail.key}
+                  preview={thumbnail.url}
+                  onChange={(key, url) => setThumbnail({ key, url })}
+                  onBusy={setUploading}
+                />
+              </FormField>
+
               <FormField label="Description" htmlFor="course-description" required error={errors.description?.message}>
                 <Textarea id="course-description" rows={4} {...register('description')} />
               </FormField>
@@ -252,7 +266,7 @@ export default function CourseFormPage() {
 
 
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-5 dark:border-slate-800">
-                <Button type="submit" loading={mutation.isPending}>
+                <Button type="submit" loading={mutation.isPending} disabled={uploading}>
                   <Save className="h-4 w-4" /> {isEditing ? 'Save changes' : 'Create course'}
                 </Button>
                 <Link to="/admin/courses" className={buttonClasses('ghost', 'md')}>

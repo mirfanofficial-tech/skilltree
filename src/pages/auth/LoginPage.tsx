@@ -132,7 +132,7 @@ export default function LoginPage() {
           )}
 
           <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-            New to SkillTree?{' '}
+            New to SkillsTree?{' '}
             <Link to="/register" className="font-medium text-brand-700 hover:underline dark:text-brand-300">
               Create an account
             </Link>

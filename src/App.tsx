@@ -6,9 +6,10 @@ import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { RouteSeo } from '@/components/Seo';
 import { SiteLayout } from '@/components/layout/SiteLayout';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { GuestRoute, ProtectedRoute } from '@/routes/ProtectedRoute';
+import { GuestRoute, PackageOnly, ProtectedRoute } from '@/routes/ProtectedRoute';
 import { AdminGate } from '@/routes/AdminGate';
 import { PageLoading } from '@/components/ui/States';
 import { scrollToHash, scrollToTop } from '@/components/animation/SmoothScroll';
@@ -128,6 +129,7 @@ function RouteScroll() {
 function AppRoutes() {
   return (
     <Suspense fallback={<PageLoading />}>
+      <RouteSeo />
       <Routes>
         {/* Public site */}
         <Route
@@ -259,16 +261,16 @@ function AppRoutes() {
         >
           <Route index element={<AffiliateDashboardPage />} />
           <Route path="products" element={<AffiliateProductsPage />} />
-          <Route path="referrals" element={<ReferralsPage />} />
+          <Route path="referrals" element={<PackageOnly><ReferralsPage /></PackageOnly>} />
           <Route path="payouts" element={<PayoutsPage />} />
-          <Route path="links" element={<LinkGeneratorPage />} />
-          <Route path="leaderboard" element={<LeaderboardPage />} />
-          <Route path="commission" element={<CommissionPage />} />
+          <Route path="links" element={<PackageOnly><LinkGeneratorPage /></PackageOnly>} />
+          <Route path="leaderboard" element={<PackageOnly><LeaderboardPage /></PackageOnly>} />
+          <Route path="commission" element={<PackageOnly><CommissionPage /></PackageOnly>} />
           <Route path="upgrade" element={<UpgradePlanPage />} />
           <Route path="profile" element={<ProfilePage />} />
-          <Route path="community" element={<CommunityPage />} />
+          <Route path="community" element={<PackageOnly><CommunityPage /></PackageOnly>} />
           {AFFILIATE_UPCOMING.map(([path, title, description]) => (
-            <Route key={path} path={path} element={<ComingSoonPage title={title} description={description} />} />
+            <Route key={path} path={path} element={<PackageOnly><ComingSoonPage title={title} description={description} /></PackageOnly>} />
           ))}
         </Route>
 

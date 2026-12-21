@@ -6,9 +6,11 @@ from app.api.v1 import (
     auth,
     compat,
     compat_affiliate_shop,
+    compat_avatars,
     compat_backups,
     compat_captcha,
     compat_content,
+    compat_course_images,
     compat_kyc,
     compat_leads,
     compat_product_reviews,
@@ -21,6 +23,7 @@ from app.api.v1 import (
     orders,
     payments,
     public,
+    seo,
     student,
 )
 
@@ -40,6 +43,9 @@ router.include_router(compat_roles.router)
 router.include_router(compat_backups.router)
 router.include_router(compat_captcha.router)
 router.include_router(compat_products.router)
+router.include_router(seo.router)
+router.include_router(compat_avatars.router)
+router.include_router(compat_course_images.router)
 router.include_router(compat_leads.router)
 router.include_router(compat_product_reviews.router)
 router.include_router(compat_shop_orders.router)

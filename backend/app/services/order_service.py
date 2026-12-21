@@ -52,12 +52,29 @@ async def resolve_affiliate(db: AsyncSession, ref_code: str | None, buyer_id: UU
     return affiliate
 
 
+async def registered_referrer(db: AsyncSession, user: User) -> Affiliate | None:
+    if user.referred_by_affiliate_id is None:
+        return None
+    affiliate = await db.scalar(
+        select(Affiliate)
+        .join(User, User.id == Affiliate.user_id)
+        .where(
+            Affiliate.id == user.referred_by_affiliate_id,
+            Affiliate.status == AffiliateStatus.ACTIVE,
+            User.is_active.is_(True),
+        )
+    )
+    # No self-referral commission.
+    return None if affiliate is None or affiliate.user_id == user.id else affiliate
+
+
 async def create_order(db: AsyncSession, user: User, data: OrderCreateIn) -> Order:
     package = await db.scalar(select(Package).where(Package.id == data.package_id))
     if package is None or not package.is_active:
         raise NotFoundError("Package is not available.")
 
-    affiliate = await resolve_affiliate(db, data.ref_code, user.id)
+    # Whoever referred this person at sign-up keeps the credit, whatever link they buy from.
+    affiliate = await registered_referrer(db, user) or await resolve_affiliate(db, data.ref_code, user.id)
     order = Order(
         user_id=user.id,
         package_id=package.id,

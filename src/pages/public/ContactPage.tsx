@@ -107,8 +107,8 @@ export default function ContactPage() {
                   </span>
                   <span>
                     <span className="block font-medium text-ink-700 dark:text-ink-200">Email</span>
-                    <a href="mailto:support@skilltree.com" className="text-brand-700 hover:underline dark:text-brand-300">
-                      support@skilltree.com
+                    <a href="mailto:support@skillstree.online" className="text-brand-700 hover:underline dark:text-brand-300">
+                      support@skillstree.online
                     </a>
                   </span>
                 </li>

@@ -5,6 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.models.affiliate import Affiliate
 from app.models.commission import Commission, CommissionStatus
 from app.models.order import Order, OrderStatus
 from app.models.product import Product
@@ -65,8 +66,21 @@ async def reverse_for_product_order(db: AsyncSession, product_order_id) -> None:
         await db.flush()
 
 
+async def owns_package(db: AsyncSession, user_id) -> bool:
+    """Whether this person has bought a package. Only they can earn on other people's package purchases."""
+    return bool(
+        await db.scalar(
+            select(Order.id).where(Order.user_id == user_id, Order.status == OrderStatus.PAID).limit(1)
+        )
+    )
+
+
 async def create_for_order(db: AsyncSession, order: Order) -> Commission | None:
     if order.affiliate_id is None or order.status != OrderStatus.PAID:
+        return None
+    # Without a package of their own, an affiliate earns from products only.
+    owner = await db.scalar(select(Affiliate.user_id).where(Affiliate.id == order.affiliate_id))
+    if owner is None or not await owns_package(db, owner):
         return None
 
     existing = await db.scalar(select(Commission).where(Commission.order_id == order.id))

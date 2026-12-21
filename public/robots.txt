@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /affiliate
+Disallow: /checkout
+Disallow: /cart
+Disallow: /orders
+Disallow: /track-order
+Disallow: /payment
+Disallow: /print
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /api/
+
+Sitemap: https://skillstree.online/sitemap.xml

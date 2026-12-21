@@ -29,6 +29,15 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   return <>{children}</>;
 }
 
+/** Affiliate pages for building a network, open only to members who have bought a package. */
+export function PackageOnly({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (user && user.hasPackage === false && !user.isSuperAdmin) {
+    return <Navigate to="/affiliate/upgrade" replace state={{ needPackage: true }} />;
+  }
+  return <>{children}</>;
+}
+
 /** Keeps signed-in users away from the login/register screens. */
 export function GuestRoute({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();

@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { Seo } from '@/components/Seo';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Check, CircleDollarSign, Clock, Layers, ShoppingBag } from 'lucide-react';
 import { PulseBadge } from '@/components/animation/PulseBadge';
@@ -38,8 +39,34 @@ export default function PackageDetailPage() {
     />
   );
 
+  const cover = pkg?.courses.find((item) => item.thumbnail)?.thumbnail;
   return (
     <div className="container-page py-10 sm:py-16">
+      {pkg ? (
+        <Seo
+          title={`${pkg.name} | SkillsTree`}
+          description={pkg.description}
+          path={`/packages/${pkg.slug}`}
+          image={cover || undefined}
+          type="product"
+          jsonLd={{
+            '@context': 'https://schema.org',
+            '@type': 'Product',
+            name: pkg.name,
+            description: pkg.description,
+            ...(cover ? { image: cover } : {}),
+            offers: {
+              '@type': 'Offer',
+              price: pkg.price.toFixed(2),
+              priceCurrency: pkg.currency,
+              availability: 'https://schema.org/InStock',
+              url: `https://skillstree.online/packages/${pkg.slug}`,
+            },
+          }}
+        />
+      ) : (
+        !packageQuery.isLoading && <Seo title="Package not found | SkillsTree" noindex />
+      )}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-ink-500 dark:text-ink-400">
         <Link to="/" className="hover:text-brand-600 dark:hover:text-brand-400">Home</Link>
         <span aria-hidden="true">/</span>
@@ -86,7 +113,7 @@ export default function PackageDetailPage() {
           <div className="space-y-6">
             <Card className="overflow-hidden">
               <div className="relative">
-                <CourseThumb title={pkg.name} className="h-48 w-full rounded-t-2xl sm:h-56" />
+                <CourseThumb title={pkg.name} src={pkg.courses.find((item) => item.thumbnail)?.thumbnail} priority className="h-48 w-full rounded-t-2xl sm:h-56" />
                 <div className="absolute left-4 top-4 flex flex-wrap gap-2">
                   <StatusBadge status={pkg.status} />
                   {pkg.featured && <PulseBadge><Badge variant="brand">Featured</Badge></PulseBadge>}
@@ -141,7 +168,7 @@ export default function PackageDetailPage() {
                       return (
                         <StaggerItem as="li" key={course.id} className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
                           <Link to={`/courses/${course.slug}`} className="shrink-0" aria-label={`View ${course.title}`}>
-                            <CourseThumb title={course.title} className="h-20 w-full rounded-xl sm:w-32" />
+                            <CourseThumb title={course.title} src={course.thumbnail} className="h-20 w-full rounded-xl sm:w-32" />
                           </Link>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap gap-2">

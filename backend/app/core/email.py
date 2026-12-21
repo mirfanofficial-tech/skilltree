@@ -34,16 +34,16 @@ class EmailService:
         )
 
     async def send_verification(self, to: str, link: str) -> None:
-        await self.send(to, "Verify your SofSkills email", f"Verify your email: {link}")
+        await self.send(to, "Verify your SkillsTree email", f"Verify your email: {link}")
 
     async def send_password_reset(self, to: str, link: str) -> None:
-        await self.send(to, "Reset your SofSkills password", f"Reset your password: {link}")
+        await self.send(to, "Reset your SkillsTree password", f"Reset your password: {link}")
 
     async def send_receipt(self, to: str, order_id: str, amount: str) -> None:
-        await self.send(to, "Your SofSkills purchase", f"Order {order_id} confirmed. Amount: {amount}.")
+        await self.send(to, "Your SkillsTree purchase", f"Order {order_id} confirmed. Amount: {amount}.")
 
     async def send_payout_update(self, to: str, status: str, amount: str) -> None:
-        await self.send(to, "SofSkills payout update", f"Your payout ({amount}) is now {status}.")
+        await self.send(to, "SkillsTree payout update", f"Your payout ({amount}) is now {status}.")
 
     async def send_many(self, recipients: Iterable[str], subject: str, body: str) -> None:
         for recipient in recipients:

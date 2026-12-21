@@ -23,7 +23,7 @@ class Course(UUIDMixin, TimestampMixin, Base):
     thumbnail_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     category: Mapped[str] = mapped_column(String(80), default="General", nullable=False)
     level: Mapped[str] = mapped_column(String(20), default="beginner", nullable=False)
-    instructor: Mapped[str] = mapped_column(String(120), default="SofSkills", nullable=False)
+    instructor: Mapped[str] = mapped_column(String(120), default="SkillsTree", nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
 

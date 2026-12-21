@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Seo } from '@/components/Seo';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, BookOpen, Clock, GraduationCap, Lock, PlayCircle, ShieldCheck } from 'lucide-react';
 import { Reveal } from '@/components/animation/Reveal';
@@ -75,6 +76,24 @@ export default function CourseDetailPage() {
 
   return (
     <div className="container-page py-10 sm:py-16">
+      {course ? (
+        <Seo
+          title={`${course.title} | SkillsTree`}
+          description={course.description}
+          path={`/courses/${course.slug}`}
+          image={course.thumbnail || undefined}
+          jsonLd={{
+            '@context': 'https://schema.org',
+            '@type': 'Course',
+            name: course.title,
+            description: course.description,
+            provider: { '@type': 'Organization', name: 'SkillsTree', sameAs: 'https://skillstree.online' },
+            ...(course.thumbnail ? { image: course.thumbnail } : {}),
+          }}
+        />
+      ) : (
+        !courseQuery.isLoading && <Seo title="Course not found | SkillsTree" noindex />
+      )}
       <ScrollProgress />
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-ink-500 dark:text-ink-400">
         <Link to="/" className="hover:text-brand-600 dark:hover:text-brand-400">Home</Link>
@@ -120,7 +139,7 @@ export default function CourseDetailPage() {
           {/* ---------- Course content ---------- */}
           <div className="space-y-6">
             <Card className="overflow-hidden">
-              <CourseThumb title={course.title} className="h-44 w-full rounded-t-2xl sm:h-56" />
+              <CourseThumb title={course.title} src={course.thumbnail} priority className="h-44 w-full rounded-t-2xl sm:h-56" />
               <CardBody className="p-6 sm:p-8">
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="brand">{course.category}</Badge>

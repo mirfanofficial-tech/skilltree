@@ -1,4 +1,4 @@
-# SkillTree on a server that also hosts other applications.
+# SkillsTree on a server that also hosts other applications.
 #
 # Everything is namespaced under the "skilltree" project (its own containers,
 # network and volumes), and only the web container publishes a port. Images are

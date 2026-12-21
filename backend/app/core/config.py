@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    PROJECT_NAME: str = "SofSkills"
+    PROJECT_NAME: str = "SkillsTree"
     DEBUG: bool = False
     API_V1_STR: str = "/api/v1"
     FRONTEND_ORIGIN: str = "http://192.168.1.27:5173,http://localhost:5173"
@@ -45,11 +45,11 @@ class Settings(BaseSettings):
     SITE_URL: str = ""
 
     # Manual payment destinations shown at checkout. Leave blank to hide them.
-    JAZZCASH_ACCOUNT_NAME: str = "SofSkills"
+    JAZZCASH_ACCOUNT_NAME: str = "SkillsTree"
     JAZZCASH_NUMBER: str = ""
-    EASYPAISA_ACCOUNT_NAME: str = "SofSkills"
+    EASYPAISA_ACCOUNT_NAME: str = "SkillsTree"
     EASYPAISA_NUMBER: str = ""
-    BANK_ACCOUNT_TITLE: str = "SofSkills"
+    BANK_ACCOUNT_TITLE: str = "SkillsTree"
     BANK_ACCOUNT_NUMBER: str = ""
     BANK_NAME: str = ""
 

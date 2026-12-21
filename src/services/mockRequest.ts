@@ -276,6 +276,26 @@ function affiliateForUser(db: MockDatabase, userId: string): AffiliateProfile {
 
 function affiliateDashboard(db: MockDatabase, profile: AffiliateProfile): AffiliateDashboard {
   const referrals = db.referrals.filter((item) => item.affiliateId === profile.id);
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const since = (days: number) => midnight.getTime() - days * 86_400_000;
+  const earned = (from: number) =>
+    Number(
+      referrals
+        .filter((item) => item.status !== 'refunded' && new Date(item.date).getTime() >= from)
+        .reduce((sum, item) => sum + item.commission, 0)
+        .toFixed(2),
+    );
+  const periods = {
+    today: earned(since(0)),
+    last7Days: earned(since(6)),
+    last30Days: earned(since(29)),
+    thisYear: earned(new Date(midnight.getFullYear(), 0, 1).getTime()),
+  };
+  const withdrawn = db.payouts
+    .filter((item) => item.affiliateId === profile.id && item.status === 'paid')
+    .reduce((sum, item) => sum + item.amount, 0);
+  const hasPackage = db.orders.some((order) => order.userId === profile.userId && ['paid', 'approved'].includes(order.status));
   const recentReferrals = [...referrals]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5)
@@ -301,6 +321,9 @@ function affiliateDashboard(db: MockDatabase, profile: AffiliateProfile): Affili
   const purchases = referrals.filter((item) => item.status !== 'refunded').length;
   return {
     profile: clone(profile),
+    hasPackage,
+    periods,
+    withdrawn,
     stats: {
       clicks: profile.clicks,
       purchases,
@@ -657,6 +680,10 @@ export async function mockRequest<T>(
   }
 
   // Mock photos are kept as data URLs, which serve as both key and address.
+  if (path === '/admin/course-images' && method === 'POST') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    return { key: String(body?.image), url: String(body?.image) } as T;
+  }
   if (path === '/admin/product-images' && method === 'POST') {
     if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
     return { key: String(body?.image), url: String(body?.image) } as T;
@@ -841,6 +868,12 @@ export async function mockRequest<T>(
 
   // ---------- Current user ----------
   if (path === '/users/me' && method === 'GET') return publicUser(currentUser(db)) as T;
+  if (path === '/users/me/avatar' && method === 'POST') {
+    const user = currentUser(db);
+    user.avatarUrl = String(body?.image);
+    saveDb(db);
+    return publicUser(user) as T;
+  }
   if (path === '/users/me' && method === 'PATCH') {
     const user = currentUser(db);
     const allowed = ['name', 'avatarUrl'] as const;
@@ -951,7 +984,7 @@ export async function mockRequest<T>(
       buyer: { id: buyer.id, name: buyer.name, email: buyer.email },
       issuedAt: order.createdAt,
       business: {
-        name: 'SkillTree',
+        name: 'SkillsTree',
         email: db.settings.supportEmail,
         address: 'Digital learning, delivered worldwide',
       },
@@ -1313,6 +1346,8 @@ export async function mockRequest<T>(
       category: input.category,
       level: input.level,
       instructor: input.instructor,
+      thumbnail: input.thumbnail || '',
+      thumbnailKey: input.thumbnail || '',
       status: input.status,
       sortOrder: Number(input.sortOrder || db.courses.length + 1),
       lessons: (input.lessons || []).map((lesson: any, index: number) => ({
@@ -1347,6 +1382,8 @@ export async function mockRequest<T>(
       category: input.category,
       level: input.level,
       instructor: input.instructor,
+      thumbnail: body && 'thumbnail' in body ? body.thumbnail || '' : course.thumbnail,
+      thumbnailKey: body && 'thumbnail' in body ? body.thumbnail || '' : course.thumbnailKey,
       status: input.status,
       sortOrder: Number(input.sortOrder),
       updatedAt: new Date().toISOString(),

@@ -32,7 +32,7 @@ async def seed() -> None:
         admin = await db.scalar(select(User).where(User.email == ADMIN_EMAIL))
         if admin is None:
             admin = User(
-                full_name="SkillTree Admin",
+                full_name="SkillsTree Admin",
                 email=ADMIN_EMAIL,
                 password_hash=hash_password(ADMIN_PASSWORD),
                 role=UserRole.ADMIN,
@@ -166,7 +166,7 @@ async def seed() -> None:
         await setting_service.set_value(db, "min_payout", float(settings.MIN_PAYOUT))
         await setting_service.set_value(db, "enabled_payment_methods", list(DEFAULT_PAYMENT_METHODS))
         await setting_service.set_value(db, "currency", "PKR")
-        await setting_service.set_value(db, "support_email", "support@skilltree.com")
+        await setting_service.set_value(db, "support_email", "support@skillstree.online")
 
         for name, slug, min_sales, sort_order in rank_service.DEFAULT_RANKS:
             tier = await db.scalar(select(RankTier).where(RankTier.slug == slug))

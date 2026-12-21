@@ -1,5 +1,5 @@
 #!/bin/sh
-# Backs up SkillTree's database and uploaded receipts into ./backups.
+# Backs up SkillsTree's database and uploaded receipts into ./backups.
 # Run by an administrator; it only talks to the containers of the compose file beside it.
 set -eu
 cd "$(dirname "$0")"

@@ -23,7 +23,7 @@ class CourseOut(ORMModel):
     thumbnail_url: str | None
     category: str = "General"
     level: str = "beginner"
-    instructor: str = "SofSkills"
+    instructor: str = "SkillsTree"
     sort_order: int = 0
     is_published: bool
 
@@ -59,7 +59,7 @@ class CourseCreateIn(BaseModel):
     thumbnail_url: str | None = None
     category: str = Field(default="General", max_length=80)
     level: str = Field(default="beginner", max_length=20)
-    instructor: str = Field(default="SofSkills", max_length=120)
+    instructor: str = Field(default="SkillsTree", max_length=120)
     sort_order: int = 0
     is_published: bool = False
 

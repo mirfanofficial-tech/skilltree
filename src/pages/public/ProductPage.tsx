@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Seo } from '@/components/Seo';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
@@ -30,6 +31,7 @@ export default function ProductPage() {
   if (!product) {
     return (
       <div className="container-page py-16">
+        <Seo title="Product not found | SkillsTree" noindex />
         <EmptyState
           title="Product not found"
           description="It may have been removed or is no longer on sale."
@@ -52,6 +54,30 @@ export default function ProductPage() {
 
   return (
     <div className="container-page py-10 sm:py-14">
+      <Seo
+        title={`${product.name} | SkillsTree`}
+        description={product.description}
+        path={`/shop/${product.slug}`}
+        image={product.images[0]?.url}
+        type="product"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: product.name,
+          description: product.description,
+          ...(product.images.length ? { image: product.images.map((item) => item.url) } : {}),
+          ...(product.reviewCount
+            ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: product.rating, reviewCount: product.reviewCount } }
+            : {}),
+          offers: {
+            '@type': 'Offer',
+            price: product.price.toFixed(2),
+            priceCurrency: currency,
+            availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            url: `https://skillstree.online/shop/${product.slug}`,
+          },
+        }}
+      />
       <Link to="/shop" className="inline-flex items-center gap-1 text-sm font-medium text-ink-500 hover:text-brand-700">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Shop
       </Link>

@@ -33,7 +33,7 @@ function whatsappUrl(lead: Lead): string {
   const digits = lead.whatsapp.replace(/\D/g, '');
   // Local numbers are written 03…; WhatsApp needs the country code.
   const number = digits.startsWith('0') ? `92${digits.slice(1)}` : digits;
-  const text = `Hello ${lead.name}, this is SkillTree. Thank you for your interest, how can we help you?`;
+  const text = `Hello ${lead.name}, this is SkillsTree. Thank you for your interest, how can we help you?`;
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
 

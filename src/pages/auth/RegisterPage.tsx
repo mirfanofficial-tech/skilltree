@@ -62,7 +62,7 @@ export default function RegisterPage() {
         password: values.password,
         captchaToken: captcha.token || undefined,
       });
-      notify.success('Your account is ready. Welcome to SkillTree!');
+      notify.success('Your account is ready. Welcome to SkillsTree!');
       navigate('/dashboard', { replace: true });
     } catch (error) {
       const message = errorMessage(error);

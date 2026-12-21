@@ -44,13 +44,13 @@ export function Logo({
         inverted ? 'text-white' : 'text-[#0f1c2b] dark:text-white',
         className,
       )}
-      aria-label="SkillTree home"
+      aria-label="SkillsTree home"
     >
       <LogoMark className="h-10 w-auto shrink-0 transition-transform duration-300 ease-out group-hover:-rotate-6 motion-reduce:transform-none" />
       {!compact && (
         <span className="flex flex-col">
           <span className="font-display text-[1.45rem] font-bold leading-none tracking-tight">
-            Skill<span style={{ color: GREEN }}>Tree</span>
+            Skills<span style={{ color: GREEN }}>Tree</span>
           </span>
           <span
             className="mt-1 whitespace-nowrap text-[8px] font-bold uppercase leading-none tracking-[0.24em]"

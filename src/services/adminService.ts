@@ -34,6 +34,7 @@ export const adminService = {
 
   courses: (params?: AdminParams) => api.get<Paginated<Course>>('/admin/courses', params),
   course: (id: string) => api.get<Course>(`/admin/courses/${id}`),
+  uploadCourseImage: (image: string) => api.post<{ key: string; url: string }>('/admin/course-images', { image }),
   createCourse: (payload: CourseInput) => api.post<Course>('/admin/courses', payload),
   updateCourse: (id: string, payload: CourseInput) => api.put<Course>(`/admin/courses/${id}`, payload),
   saveLessons: (id: string, lessons: CourseInput['lessons']) => api.put<Course>(`/admin/courses/${id}`, { lessons }),

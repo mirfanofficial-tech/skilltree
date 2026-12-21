@@ -2,6 +2,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from app.models.affiliate import Affiliate, AffiliateStatus
+from app.models.order import Order, OrderStatus
 from app.models.package import Package
 from app.models.user import UserRole
 from app.tests.conftest import buy_and_approve, create_user
@@ -40,6 +41,11 @@ async def test_referrals_show_and_search_buyer_details(client, db_session):
     affiliate.status = AffiliateStatus.ACTIVE
     package = Package(name="Starter", slug="board-starter", price=Decimal("1000"), commission_rate=Decimal("20"))
     db_session.add(package)
+    await db_session.flush()
+    # Earning on package sales needs a package of their own.
+    db_session.add(
+        Order(user_id=seller.id, package_id=package.id, amount=Decimal("0.00"), currency="PKR", status=OrderStatus.PAID)
+    )
     await create_user(db_session, "board-buyer@example.com", UserRole.STUDENT)
     await db_session.commit()
 

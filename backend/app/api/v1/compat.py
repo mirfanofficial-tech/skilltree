@@ -288,6 +288,7 @@ async def frontend_user(db: AsyncSession, user: User) -> dict[str, Any]:
         "avatarUrl": user.avatar_url,
         "createdAt": iso(user.created_at),
         "affiliateCode": affiliate.referral_code if affiliate else None,
+        "hasPackage": await commission_service.owns_package(db, user.id) if affiliate else False,
     }
 
 
@@ -315,6 +316,18 @@ def lesson_out(lesson: Lesson, course_id: UUID, *, private: bool, request: Reque
     }
 
 
+COURSE_IMAGE_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
+
+
+def course_image_url(request: Request, value: str | None) -> str:
+    """The address of a course thumbnail, whether it is a link or an uploaded file."""
+    if not value:
+        return ""
+    if value.startswith("https://"):
+        return value
+    return f"{str(request.base_url).rstrip('/')}/api/v1/compat/course-images/{value}"
+
+
 def course_out(course: Course, *, private: bool, request: Request) -> dict[str, Any]:
     lessons = sorted(course.lessons, key=lambda lesson: (lesson.position, lesson.title))
     return {
@@ -324,7 +337,9 @@ def course_out(course: Course, *, private: bool, request: Request) -> dict[str, 
         "description": course.description,
         "category": course.category or "General",
         "level": course.level or "beginner",
-        "instructor": course.instructor or "SofSkills",
+        "instructor": course.instructor or "SkillsTree",
+        "thumbnail": course_image_url(request, course.thumbnail_url),
+        "thumbnailKey": course.thumbnail_url or "",
         "status": "published" if course.is_published else "draft",
         "sortOrder": int(course.sort_order or 0),
         "lessons": [lesson_out(lesson, course.id, private=private, request=request) for lesson in lessons],
@@ -467,7 +482,7 @@ async def frontend_settings(db: AsyncSession) -> dict[str, Any]:
         "deliveryFee": money(raw.get("shop_delivery_fee", 0)),
         "currency": str(raw.get("currency") or "PKR"),
         "paymentMethods": methods,
-        "supportEmail": str(raw.get("support_email") or "support@sofskills.com"),
+        "supportEmail": str(raw.get("support_email") or "support@skillstree.online"),
     }
 
 
@@ -1154,7 +1169,7 @@ async def order_invoice(
         },
         "issuedAt": iso(order.created_at),
         "business": {
-            "name": "SofSkills",
+            "name": "SkillsTree",
             "email": config["supportEmail"],
             "address": "Digital learning, delivered worldwide",
         },
@@ -1272,8 +1287,51 @@ async def affiliate_rank(
     }
 
 
+async def earning_periods(db: AsyncSession, affiliate_id: UUID, tz_offset: int) -> dict[str, float]:
+    """Commission earned today, in the last 7 and 30 days and this year, by the visitor's own clock.
+
+    ``tz_offset`` is the browser's minutes behind UTC. Reversed commissions are not counted.
+    """
+    local_now = datetime.now(UTC) - timedelta(minutes=tz_offset)
+    midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    # Start of each window, back in UTC.
+    starts = {
+        "today": midnight,
+        "last7Days": midnight - timedelta(days=6),
+        "last30Days": midnight - timedelta(days=29),
+        "thisYear": midnight.replace(month=1, day=1),
+    }
+    earliest = min(starts.values()) + timedelta(minutes=tz_offset)
+    rows = (
+        await db.execute(
+            select(Commission.amount, Commission.created_at).where(
+                Commission.affiliate_id == affiliate_id,
+                Commission.status != CommissionStatus.REVERSED,
+                Commission.created_at >= earliest,
+            )
+        )
+    ).all()
+    totals = dict.fromkeys(starts, 0.0)
+    for amount, created in rows:
+        when = (created if created.tzinfo else created.replace(tzinfo=UTC)) - timedelta(minutes=tz_offset)
+        for key, start in starts.items():
+            if when >= start:
+                totals[key] += money(amount)
+    return {key: round(value, 2) for key, value in totals.items()}
+
+
+async def withdrawn_total(db: AsyncSession, affiliate_id: UUID) -> float:
+    paid = await db.scalar(
+        select(func.coalesce(func.sum(PayoutRequest.amount), 0)).where(
+            PayoutRequest.affiliate_id == affiliate_id, PayoutRequest.status == PayoutStatus.PAID
+        )
+    )
+    return money(paid)
+
+
 @router.get("/affiliate/dashboard")
 async def affiliate_dashboard(
+    tzOffset: int = Query(0, ge=-840, le=840),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1309,6 +1367,9 @@ async def affiliate_dashboard(
     ]
     return {
         "profile": profile,
+        "hasPackage": await commission_service.owns_package(db, current_user.id),
+        "periods": await earning_periods(db, affiliate_with_user.id, tzOffset),
+        "withdrawn": await withdrawn_total(db, affiliate_with_user.id),
         "stats": {
             "clicks": clicks,
             "purchases": purchases,
@@ -1727,6 +1788,13 @@ def course_input(body: dict[str, Any], *, partial: bool = False) -> dict[str, An
             if value is None and partial:
                 continue
             payload[target] = str(value or "")
+    if not partial or "thumbnail" in body:
+        thumbnail = str(body.get("thumbnail") or "").strip()
+        if thumbnail and not (
+            COURSE_IMAGE_NAME.match(thumbnail) or (thumbnail.startswith("https://") and len(thumbnail) <= 500)
+        ):
+            raise ValidationError("The thumbnail must be an https link or an uploaded image.")
+        payload["thumbnail_url"] = thumbnail or None
     if not partial or "status" in body:
         payload["is_published"] = body.get("status", "draft") == "published"
     if not partial or "sortOrder" in body:

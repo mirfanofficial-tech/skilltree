@@ -16,7 +16,8 @@ import { KycPanel } from '@/components/profile/KycPanel';
 import { kycService } from '@/services/kycService';
 import { useAuth } from '@/hooks/useAuth';
 import { userService } from '@/services/userService';
-import { formatDate, initials, titleCase } from '@/utils/format';
+import { AvatarPicker } from '@/components/AvatarPicker';
+import { formatDate, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
 
 const profileSchema = z.object({
@@ -146,17 +147,7 @@ export default function ProfilePage() {
         <CardHeader title="Account information" description="Details associated with your account." />
         <CardBody className="space-y-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt={`${user.name}'s avatar`}
-                className="h-16 w-16 rounded-full object-cover ring-2 ring-brand-100 dark:ring-brand-900"
-              />
-            ) : (
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-xl font-bold text-white">
-                {initials(user.name)}
-              </span>
-            )}
+            <AvatarPicker size="md" />
             <div className="min-w-0">
               <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
                 {user.name}

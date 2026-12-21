@@ -133,7 +133,7 @@ export default function HomePage() {
             </StaggerItem>
             <StaggerItem>
               <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-ink-600 dark:text-ink-300 sm:text-base">
-                SkillTree bundles focused, project-based courses into packages you can actually finish. Learn at your
+                SkillsTree bundles focused, project-based courses into packages you can actually finish. Learn at your
                 own pace, then earn one-level commission when you share a package you believe in.
               </p>
             </StaggerItem>
@@ -259,6 +259,7 @@ export default function HomePage() {
                   <div className="relative overflow-hidden">
                     <CourseThumb
                       title={pkg.name}
+                      src={pkg.courses.find((item) => item.thumbnail)?.thumbnail}
                       className="h-40 w-full transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transform-none"
                     />
                     <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-canvas-soft/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-900 shadow-sm">
@@ -357,6 +358,7 @@ export default function HomePage() {
                     <Link to={`/courses/${course.slug}`} aria-label={`View ${course.title}`}>
                       <CourseThumb
                         title={course.title}
+                        src={course.thumbnail}
                         className="h-40 w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
                       />
                     </Link>

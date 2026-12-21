@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { catalogService } from '@/services/catalogService';
 import { orderService } from '@/services/orderService';
@@ -12,6 +12,7 @@ import { formatCurrency } from '@/utils/format';
 
 /** The packages a member owns, plus those priced above the most valuable one. */
 export default function UpgradePlanPage() {
+  const needPackage = Boolean((useLocation().state as { needPackage?: boolean } | null)?.needPackage);
   const packages = useQuery({
     queryKey: ['packages', 'upgrade'],
     queryFn: () => catalogService.packages({ pageSize: 100 }),
@@ -34,6 +35,9 @@ export default function UpgradePlanPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Upgrade Plan" description="Your current packages and the ones you can move up to." />
+      {needPackage && (
+        <InfoNote tone="warning">Building your network is unlocked once you buy a package. Until then you can sell products.</InfoNote>
+      )}
       <InfoNote tone="info">An upgrade is a new purchase at the full package price.</InfoNote>
       {packages.isLoading || orders.isLoading ? (
         <PageLoading />

@@ -9,7 +9,7 @@ export interface PayoutRequest {
 
 export const affiliateService = {
   me: () => api.get<AffiliateProfile | null>('/affiliate/me'),
-  dashboard: () => api.get<AffiliateDashboard>('/affiliate/dashboard'),
+  dashboard: () => api.get<AffiliateDashboard>('/affiliate/dashboard', { tzOffset: new Date().getTimezoneOffset() }),
   /** Products to sell, with clicks, sales and earnings for the last `days` (0 for all time). */
   shop: (days: number) => api.get<AffiliateShop>('/affiliate/shop', { days }),
   leaderboard: () => api.get<Leaderboard>('/affiliate/leaderboard'),

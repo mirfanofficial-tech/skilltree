@@ -31,7 +31,7 @@ export default function ProductOrderPrintPage() {
         </div>
         <header className="flex items-start justify-between border-b-2 border-black pb-3">
           <div>
-            <p className="text-2xl font-bold">SkillTree</p>
+            <p className="text-2xl font-bold">SkillsTree</p>
             <p className="text-sm">{slip ? 'Packing slip' : 'Invoice'}</p>
           </div>
           <div className="text-right text-sm">

@@ -20,6 +20,7 @@ import { DataTable, type Column } from '@/components/ui/DataTable';
 import { PageHeader, ProgressBar, StatCard } from '@/components/ui/Misc';
 import { CardSkeleton, EmptyState, ErrorState, PageLoading } from '@/components/ui/States';
 import { useAuth } from '@/hooks/useAuth';
+import { useCourseThumbnails } from '@/hooks/useCourseThumbnails';
 import { orderService } from '@/services/orderService';
 import { userService } from '@/services/userService';
 import type { Order } from '@/types';
@@ -28,6 +29,7 @@ import { notify } from '@/utils/toast';
 
 /** Student landing page: progress snapshot, courses, recent orders and shortcuts. */
 export default function DashboardHomePage() {
+  const thumbnails = useCourseThumbnails();
   const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
 
@@ -195,7 +197,7 @@ export default function DashboardHomePage() {
                     to={`/dashboard/courses/${enrollment.courseId}`}
                     className="group block h-full overflow-hidden rounded-xl border border-slate-200 bg-white transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-slate-800 dark:bg-slate-900 motion-reduce:transform-none"
                   >
-                    <CourseThumb title={enrollment.courseTitle} className="h-28 w-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none" />
+                    <CourseThumb title={enrollment.courseTitle} src={thumbnails.get(enrollment.courseId)} className="h-28 w-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none" />
                     <div className="p-4">
                       <h4 className="line-clamp-2 text-sm font-semibold text-slate-900 transition-colors group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-300">
                         {enrollment.courseTitle}

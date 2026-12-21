@@ -23,6 +23,8 @@ export interface User {
   avatarUrl?: string;
   createdAt: string;
   affiliateCode?: string;
+  /** Whether this person has bought a package. Without one, an affiliate sells products only. */
+  hasPackage?: boolean;
   /** Set for administrators. */
   isSuperAdmin?: boolean;
   permissions?: string[];
@@ -88,6 +90,10 @@ export interface Course {
   category: string;
   level: 'beginner' | 'intermediate' | 'advanced';
   instructor: string;
+  /** Address of the cover image; empty when the course has none. */
+  thumbnail?: string;
+  /** The stored value to send back when saving: a link or an uploaded file name. */
+  thumbnailKey?: string;
   status: CourseStatus;
   sortOrder: number;
   lessons: Lesson[];
@@ -196,6 +202,11 @@ export interface AffiliateProfile {
 
 export interface AffiliateDashboard {
   profile: AffiliateProfile;
+  hasPackage: boolean;
+  /** Commission earned in each window, by the visitor's own clock. */
+  periods: { today: number; last7Days: number; last30Days: number; thisYear: number };
+  /** Total already paid out to the affiliate. */
+  withdrawn: number;
   stats: {
     clicks: number;
     purchases: number;
@@ -382,6 +393,7 @@ export interface CourseInput {
   category: string;
   level: Course['level'];
   instructor: string;
+  thumbnail?: string;
   status: CourseStatus;
   sortOrder: number;
   lessons: LessonDraft[];

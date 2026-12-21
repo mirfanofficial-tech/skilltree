@@ -357,7 +357,7 @@ export const seedSettings: Settings = {
   minimumPayout: 100,
   deliveryFee: 200,
   currency: 'USD',
-  supportEmail: 'support@skilltree.com',
+  supportEmail: 'support@skillstree.online',
   paymentMethods: [
     { id: 'pm_jazzcash', name: 'JazzCash', type: 'jazzcash', enabled: true, description: 'Send to our JazzCash wallet, then submit the transaction ID and screenshot.' },
     { id: 'pm_easypaisa', name: 'EasyPaisa', type: 'easypaisa', enabled: true, description: 'Send to our EasyPaisa wallet, then submit the transaction ID and screenshot.' },

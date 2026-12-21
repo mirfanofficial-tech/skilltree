@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import clsx from 'clsx';
 import { BookOpen } from 'lucide-react';
 import { gradientFor } from '@/utils/format';
@@ -7,11 +8,33 @@ export function CourseThumb({
   title,
   className,
   label,
+  src,
+  priority,
 }: {
   title: string;
   className?: string;
   label?: string;
+  /** The course's cover image; the generated artwork shows when it is missing or fails to load. */
+  src?: string;
+  /** Load at once instead of lazily, for the first image on a page. */
+  priority?: boolean;
 }) {
+  const [broken, setBroken] = useState(false);
+  if (src && !broken) {
+    return (
+      <div className={clsx('relative overflow-hidden bg-slate-200 dark:bg-slate-800', className)}>
+        <img
+          src={src}
+          alt={`${title} course thumbnail`}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(true)}
+          className="h-full w-full object-cover"
+        />
+      </div>
+    );
+  }
   return (
     <div
       className={clsx(

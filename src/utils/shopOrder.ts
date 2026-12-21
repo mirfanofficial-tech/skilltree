@@ -23,6 +23,6 @@ export function whatsappLink(order: TrackedOrder & { phone: string; customerName
   const digits = order.phone.replace(/\D/g, '');
   // Local numbers are written 03…; WhatsApp needs the country code.
   const number = digits.startsWith('0') ? `92${digits.slice(1)}` : digits;
-  const text = `Hello ${order.customerName}, this is SkillTree about your order ${order.number} (${orderSummary(order)}, ${formatCurrency(order.total, order.currency)}).`;
+  const text = `Hello ${order.customerName}, this is SkillsTree about your order ${order.number} (${orderSummary(order)}, ${formatCurrency(order.total, order.currency)}).`;
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }

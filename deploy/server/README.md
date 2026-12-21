@@ -1,4 +1,4 @@
-# Running SkillTree beside other apps on one server
+# Running SkillsTree beside other apps on one server
 
 The server gets only this folder (`docker-compose.yml`, `nginx.conf`, `.env`)
 in `~/skilltree`, plus two images built on another machine. Nothing is shared
@@ -60,6 +60,16 @@ run when the API starts.
 
 When `nginx.conf` or `docker-compose.yml` in this folder has changed, copy it to
 `~/skilltree` as well, then run `docker compose up -d --force-recreate web`.
+
+## Search engines and link previews
+
+`nginx.conf` sends known crawlers (Google, Bing, WhatsApp, Facebook and similar) to the
+API, which answers with a plain page holding the right title, description, share image
+and structured data for each course, package and product. Everyone else gets the app.
+`/sitemap.xml` is built by the API from the published courses, active packages and
+products, and `/robots.txt` keeps private pages (admin, dashboards, checkout) out.
+After submitting `https://skillstree.online/sitemap.xml` in Google Search Console,
+Google starts indexing. A changed `nginx.conf` must be copied to the server (see Updates).
 
 ## No background worker
 

@@ -7,6 +7,7 @@ export const userService = {
     api.patch<User>('/users/me', payload),
   changePassword: (payload: { currentPassword: string; newPassword: string }) =>
     api.post<{ success: boolean; message: string }>('/users/me/change-password', payload),
+  uploadAvatar: (image: string) => api.post<User>('/users/me/avatar', { image }),
   becomeAffiliate: () => api.post<AffiliateProfile>('/users/me/become-affiliate'),
   enrollments: () => api.get<Enrollment[]>('/enrollments'),
   enrollmentForCourse: (courseId: string) =>

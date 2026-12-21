@@ -74,6 +74,9 @@ const item = (to: string, label: string, Icon: LucideIcon, end?: boolean): NavIt
   end,
 });
 
+/** Without a package an affiliate sells products and withdraws earnings; the rest is for building a network. */
+const PRODUCT_ONLY = new Set(['/affiliate', '/affiliate/products', '/affiliate/payouts', '/affiliate/profile', '/affiliate/upgrade']);
+
 const NAVIGATION: Record<Panel, NavItem[]> = {
   student: [
     item('/', 'Home', House, true),
@@ -190,6 +193,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         <div className="space-y-1">
           {NAVIGATION[panel]
             .filter((entry) => panel !== 'admin' || adminAccess(user, entry.to) !== 'none')
+            .filter((entry) => panel !== 'affiliate' || user.hasPackage !== false || user.isSuperAdmin || PRODUCT_ONLY.has(entry.to))
             .map((entry) => (
             <NavLink
               key={entry.to}
@@ -329,9 +333,13 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
               </motion.span>
             </button>
             <div className="flex items-center gap-2 rounded-full bg-slate-100 py-1 pl-1 pr-3 dark:bg-slate-800">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
-                {initials(user.name)}
-              </span>
+              {user.avatarUrl ? (
+                <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full object-cover" />
+              ) : (
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
+                  {initials(user.name)}
+                </span>
+              )}
               <span className="hidden max-w-32 truncate text-xs font-semibold text-slate-700 dark:text-slate-200 sm:block">
                 {user.name}
               </span>

@@ -75,6 +75,7 @@ async def register(db: AsyncSession, data: RegisterIn, ip: str | None = None) ->
             )
         )
         if affiliate is not None:
+            user.referred_by_affiliate_id = affiliate.id
             db.add(
                 ReferralClick(
                     affiliate_id=affiliate.id,

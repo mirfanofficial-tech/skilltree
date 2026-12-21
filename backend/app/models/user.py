@@ -43,6 +43,9 @@ class User(UUIDMixin, TimestampMixin, Base):
         ForeignKey("admin_roles.id", ondelete="SET NULL"), nullable=True
     )
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # The affiliate whose link this person signed up through. Their package purchases earn that
+    # affiliate a commission for good, whichever device or link they buy from.
+    referred_by_affiliate_id: Mapped[UUID | None] = mapped_column(index=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(user_role_enum, default=UserRole.STUDENT, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

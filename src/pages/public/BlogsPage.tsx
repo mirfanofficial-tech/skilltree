@@ -54,6 +54,7 @@ export default function BlogsPage() {
                       <Link to={`/courses/${course.slug}`} aria-label={`View ${course.title}`}>
                         <CourseThumb
                           title={course.title}
+                          src={course.thumbnail}
                           className="h-36 w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
                         />
                       </Link>

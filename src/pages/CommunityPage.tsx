@@ -33,7 +33,7 @@ export default function CommunityPage() {
         <Card>
           <CardBody className="space-y-8">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Follow SkillTree Official Community Links
+              Follow SkillsTree Official Community Links
             </h2>
             <ul className="flex flex-wrap justify-center gap-x-8 gap-y-6">
               {data.map((link) => {

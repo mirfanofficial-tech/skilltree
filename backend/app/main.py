@@ -17,9 +17,9 @@ configure_logging(settings.DEBUG)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    logger.info("SofSkills API starting", extra={"environment": "production" if not settings.DEBUG else "dev"})
+    logger.info("SkillsTree API starting", extra={"environment": "production" if not settings.DEBUG else "dev"})
     yield
-    logger.info("SofSkills API stopped")
+    logger.info("SkillsTree API stopped")
 
 
 app = FastAPI(

@@ -47,6 +47,7 @@ PATH_SECTIONS: dict[str, str] = {
     "packages": "packages",
     "courses": "courses",
     "lessons": "courses",
+    "course-images": "courses",
     "users": "users",
     "orders": "orders",
     "affiliates": "affiliates",
