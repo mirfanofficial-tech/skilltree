@@ -290,7 +290,7 @@ function affiliateDashboard(db: MockDatabase, profile: AffiliateProfile): Affili
     today: earned(since(0)),
     last7Days: earned(since(6)),
     last30Days: earned(since(29)),
-    thisYear: earned(new Date(midnight.getFullYear(), 0, 1).getTime()),
+    total: earned(0),
   };
   const withdrawn = db.payouts
     .filter((item) => item.affiliateId === profile.id && item.status === 'paid')

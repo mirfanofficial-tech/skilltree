@@ -105,11 +105,10 @@ async def test_dashboard_shows_earnings_by_period_and_withdrawals(client, db_ses
 
     data = (await client.get(f"{BASE}/affiliate/dashboard", headers=auth_headers(user))).json()
     periods = data["periods"]
-    year_start = datetime(now.year, 1, 1, tzinfo=UTC)
     assert periods["today"] == 10
     assert periods["last7Days"] == 30
     assert periods["last30Days"] == 70
-    assert periods["thisYear"] == (150 if now - timedelta(days=100) >= year_start else 70)
+    assert periods["total"] == 150
     assert data["withdrawn"] == 40 and data["hasPackage"] is True
     assert data["stats"]["pending"] == 10
 

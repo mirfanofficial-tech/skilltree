@@ -194,9 +194,6 @@ export default function AffiliateDashboardPage() {
                         <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-200">
                           Package: {data?.packageName ?? 'Active'}
                         </span>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                          Code {profile.code}
-                        </span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                           <Award className="h-3.5 w-3.5" aria-hidden="true" /> Rank: {profile.rank?.name ?? 'Unranked'}
                         </span>
@@ -230,7 +227,7 @@ export default function AffiliateDashboardPage() {
                   ['Today', data.periods.today],
                   ['Last 7 days', data.periods.last7Days],
                   ['Last 30 days', data.periods.last30Days],
-                  ['This year', data.periods.thisYear],
+                  ['Total earnings', data.periods.total],
                 ] as const
               ).map(([label, amount]) => (
                 <StaggerItem key={label}>

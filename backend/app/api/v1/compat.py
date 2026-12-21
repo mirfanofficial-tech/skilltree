@@ -1291,7 +1291,7 @@ async def affiliate_rank(
 
 
 async def earning_periods(db: AsyncSession, affiliate_id: UUID, tz_offset: int) -> dict[str, float]:
-    """Commission earned today, in the last 7 and 30 days and this year, by the visitor's own clock.
+    """Commission earned today, in the last 7 and 30 days and in total, by the visitor's own clock.
 
     ``tz_offset`` is the browser's minutes behind UTC. Reversed commissions are not counted.
     """
@@ -1302,7 +1302,7 @@ async def earning_periods(db: AsyncSession, affiliate_id: UUID, tz_offset: int) 
         "today": midnight,
         "last7Days": midnight - timedelta(days=6),
         "last30Days": midnight - timedelta(days=29),
-        "thisYear": midnight.replace(month=1, day=1),
+        "total": datetime(1970, 1, 1, tzinfo=UTC),
     }
     earliest = min(starts.values()) + timedelta(minutes=tz_offset)
     rows = (

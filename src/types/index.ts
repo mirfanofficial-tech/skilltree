@@ -211,7 +211,7 @@ export interface AffiliateDashboard {
   /** The most valuable package they bought, if any. */
   packageName?: string | null;
   /** Commission earned in each window, by the visitor's own clock. */
-  periods: { today: number; last7Days: number; last30Days: number; thisYear: number };
+  periods: { today: number; last7Days: number; last30Days: number; total: number };
   /** Total already paid out to the affiliate. */
   withdrawn: number;
   stats: {
