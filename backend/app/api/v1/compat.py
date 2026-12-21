@@ -2199,6 +2199,36 @@ async def admin_affiliate_status(
     return await frontend_affiliate(db, affiliate)
 
 
+@router.delete("/admin/affiliates/{affiliate_id}")
+async def admin_delete_affiliate(
+    affiliate_id: str,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove an affiliate account. The person keeps their student account; accounts with money history are kept."""
+    uid = as_uuid(affiliate_id)
+    affiliate = await db.get(Affiliate, uid) if uid else None
+    if affiliate is None:
+        raise NotFoundError("Affiliate not found.")
+    history = (
+        await db.scalar(select(Commission.id).where(Commission.affiliate_id == affiliate.id).limit(1)),
+        await db.scalar(select(PayoutRequest.id).where(PayoutRequest.affiliate_id == affiliate.id).limit(1)),
+        await db.scalar(select(Order.id).where(Order.affiliate_id == affiliate.id).limit(1)),
+        await db.scalar(select(ProductOrder.id).where(ProductOrder.affiliate_id == affiliate.id).limit(1)),
+    )
+    if any(item is not None for item in history):
+        raise ConflictError("This affiliate has commissions, payouts or orders on record. Suspend the account instead.")
+    # People this affiliate brought in no longer have a sponsor.
+    await db.execute(
+        update(User).where(User.referred_by_affiliate_id == affiliate.id).values(referred_by_affiliate_id=None)
+    )
+    code = affiliate.referral_code
+    await audit(db, admin, "affiliate.deleted", "Affiliate", affiliate.id, {"code": code})
+    await db.delete(affiliate)
+    await db.commit()
+    return {"deleted": True}
+
+
 @router.get("/admin/affiliates/{affiliate_id}/referrals")
 async def admin_affiliate_referrals(
     affiliate_id: str,

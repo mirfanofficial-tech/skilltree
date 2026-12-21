@@ -1609,6 +1609,18 @@ export async function mockRequest<T>(
     saveDb(db);
     return clone(affiliate) as T;
   }
+  const adminAffiliate = path.match(/^\/admin\/affiliates\/([^/]+)$/);
+  if (adminAffiliate && method === 'DELETE') {
+    const index = db.affiliates.findIndex((item) => item.id === adminAffiliate[1]);
+    if (index < 0) fail('Affiliate not found.', 404);
+    const hasHistory =
+      db.referrals.some((item) => item.affiliateId === adminAffiliate[1]) ||
+      db.payouts.some((item) => item.affiliateId === adminAffiliate[1]);
+    if (hasHistory) fail('This affiliate has commissions, payouts or orders on record. Suspend the account instead.', 409);
+    db.affiliates.splice(index, 1);
+    saveDb(db);
+    return { deleted: true } as T;
+  }
   const affiliateReferrals = path.match(/^\/admin\/affiliates\/([^/]+)\/referrals$/);
   if (affiliateReferrals && method === 'GET') {
     const items = db.referrals.filter((item) => item.affiliateId === affiliateReferrals[1]);

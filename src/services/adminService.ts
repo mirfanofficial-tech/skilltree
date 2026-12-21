@@ -58,6 +58,7 @@ export const adminService = {
   approveDueCommissions: () => api.post<{ approved: number }>('/admin/commissions/approve-due'),
 
   affiliates: (params?: AdminParams) => api.get<Paginated<AffiliateProfile>>('/admin/affiliates', params),
+  deleteAffiliate: (id: string) => api.delete<{ deleted: boolean }>(`/admin/affiliates/${id}`),
   setAffiliateStatus: (id: string, status: AffiliateProfile['status']) =>
     api.patch<AffiliateProfile>(`/admin/affiliates/${id}/status`, { status }),
   affiliateReferrals: (id: string, params?: AdminParams) =>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { FormField, Textarea } from '@/components/ui/FormField';
 import { InfoNote, PageHeader } from '@/components/ui/Misc';
+import { DiscountField, type AppliedDiscount } from '@/components/checkout/DiscountField';
 import { checkPayment, PaymentFields, paymentShape } from '@/components/checkout/PaymentFields';
 import { EmptyState, ErrorState, PageLoading } from '@/components/ui/States';
 import { catalogService } from '@/services/catalogService';
@@ -45,6 +46,7 @@ export default function CheckoutPage() {
   });
 
   const methods = settingsQuery.data?.paymentMethods ?? [];
+  const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   const form = useForm<CheckoutValues>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
@@ -75,6 +77,7 @@ export default function CheckoutPage() {
         notes: values.notes.trim() || undefined,
         // Read the 30-day referral cookie at purchase time; never trust a query string here.
         affiliateCode: getRefCookie(),
+        discountCode: discount?.code,
       }),
     onSuccess: (order) => {
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
@@ -164,7 +167,15 @@ export default function CheckoutPage() {
                 onSubmit={handleSubmit((values) => createOrder.mutate({ values, packageId: pkg.id }))}
                 className="space-y-6"
               >
-                <PaymentFields methods={methods} price={pkg.price} currency={pkg.currency} />
+                <DiscountField
+                  packageId={pkg.id}
+                  price={pkg.price}
+                  currency={pkg.currency}
+                  applied={discount}
+                  onApplied={setDiscount}
+                />
+
+                <PaymentFields methods={methods} price={discount?.total ?? pkg.price} currency={pkg.currency} />
 
                 <FormField label="Notes (optional)" htmlFor="order-notes" error={errors.notes?.message}>
                   <Textarea
@@ -176,7 +187,7 @@ export default function CheckoutPage() {
                 </FormField>
 
                 <Button type="submit" size="lg" fullWidth loading={createOrder.isPending}>
-                  {online ? 'Pay' : 'Submit receipt for'} {formatCurrency(pkg.price, pkg.currency)}{online ? ' online' : ''}
+                  {online ? 'Pay' : 'Submit receipt for'} {formatCurrency(discount?.total ?? pkg.price, pkg.currency)}{online ? ' online' : ''}
                 </Button>
               </form>
               </FormProvider>
@@ -206,10 +217,22 @@ export default function CheckoutPage() {
                   ))
                 )}
               </ul>
+              {discount && (
+                <dl className="space-y-1 border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-slate-600 dark:text-slate-300">Package price</dt>
+                    <dd className="text-slate-900 dark:text-white">{formatCurrency(pkg.price, pkg.currency)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 text-emerald-700 dark:text-emerald-400">
+                    <dt>Discount ({discount.code})</dt>
+                    <dd>− {formatCurrency(discount.amount, pkg.currency)}</dd>
+                  </div>
+                </dl>
+              )}
               <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
                 <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Total</span>
                 <span className="text-xl font-bold text-slate-900 dark:text-white">
-                  {formatCurrency(pkg.price, pkg.currency)}
+                  {formatCurrency(discount?.total ?? pkg.price, pkg.currency)}
                 </span>
               </div>
               <Badge variant="brand">{titleCase(pkg.status)} package</Badge>

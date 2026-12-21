@@ -4,7 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, Trash2 } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { SectionReveal } from '@/components/animation/SectionReveal';
 import { StatusBadge, Badge } from '@/components/ui/Badge';
@@ -57,6 +57,7 @@ export default function AdminAffiliatesPage() {
   const [selected, setSelected] = useState<AffiliateProfile | null>(null);
   const [confirm, setConfirm] = useState<StatusChange | null>(null);
   const [approvingDue, setApprovingDue] = useState(false);
+  const [removing, setRemoving] = useState<AffiliateProfile | null>(null);
   const debouncedSearch = useDebounce(search);
   const selectedId = selected?.id ?? '';
 
@@ -88,6 +89,20 @@ export default function AdminAffiliatesPage() {
       setConfirm(null);
     },
     onError: (error) => notify.error(errorMessage(error)),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (affiliate: AffiliateProfile) => adminService.deleteAffiliate(affiliate.id),
+    onSuccess: () => {
+      notify.success('Affiliate account deleted.');
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+      setRemoving(null);
+      setSelected(null);
+    },
+    onError: (error) => {
+      notify.error(errorMessage(error));
+      setRemoving(null);
+    },
   });
 
   const confirmStatusChange = () => {
@@ -299,6 +314,11 @@ export default function AdminAffiliatesPage() {
                 Suspend
               </Button>
             )}
+            {selected && (
+              <Button variant="danger" onClick={() => setRemoving(selected)}>
+                <Trash2 className="h-4 w-4" /> Delete
+              </Button>
+            )}
           </>
         }
       >
@@ -369,6 +389,23 @@ export default function AdminAffiliatesPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="Delete affiliate account"
+        message={
+          removing
+            ? `Delete the affiliate account of ${removing.user.name} (code ${removing.code})? Their login and student account stay, and people they invited lose this sponsor. This cannot be undone. Accounts with commissions, payouts or orders on record cannot be deleted; suspend those instead.`
+            : ''
+        }
+        confirmLabel="Delete account"
+        tone="danger"
+        loading={removeMutation.isPending}
+        onConfirm={() => {
+          if (removing) removeMutation.mutate(removing);
+        }}
+        onCancel={() => setRemoving(null)}
+      />
 
       <ConfirmDialog
         open={approvingDue}
