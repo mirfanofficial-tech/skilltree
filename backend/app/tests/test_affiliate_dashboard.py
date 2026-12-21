@@ -156,3 +156,55 @@ async def test_network_features_need_a_package_and_the_package_name_is_shown(cli
     assert dashboard["hasPackage"] is True and dashboard["packageName"] == package.name
     me = (await client.get(f"{BASE}/users/me", headers=headers)).json()
     assert me["packageName"] == package.name
+
+
+async def test_sign_up_checks_the_sponsor_code(client, db_session):
+    sponsor = await create_user(db_session, "sponsor@example.com")
+    await create_active_affiliate(db_session, sponsor, "SPONS1")
+    await db_session.commit()
+    body = {"name": "New Person", "email": "sp-new@example.com", "password": "Password123!"}
+
+    wrong = await client.post(f"{BASE}/auth/register", json={**body, "referralCode": "NOPE99"})
+    assert wrong.status_code == 422 and "sponsor code" in wrong.text.lower()
+    # Lower case is fine, and leaving it empty is fine.
+    assert (await client.post(f"{BASE}/auth/register", json={**body, "referralCode": "spons1"})).status_code == 201
+    other = {**body, "email": "sp-none@example.com"}
+    assert (await client.post(f"{BASE}/auth/register", json=other)).status_code == 201
+
+
+async def test_sponsor_lookup_shows_only_a_short_name(client, db_session):
+    sponsor = await create_user(db_session, "lookup@example.com")
+    await create_active_affiliate(db_session, sponsor, "LOOK01")
+    await db_session.commit()
+
+    found = (await client.get(f"{BASE}/sponsors/look01")).json()
+    assert found["valid"] is True and found["rank"] is None
+    assert "@" not in str(found)
+    assert (await client.get(f"{BASE}/sponsors/NOPE99")).json() == {"valid": False}
+
+    body = {"name": "Phone Person", "email": "phone@example.com", "password": "Password123!", "phone": "03001234567"}
+    assert (await client.post(f"{BASE}/auth/register", json=body)).status_code == 201
+    saved = await db_session.scalar(select(User).where(User.email == "phone@example.com"))
+    assert saved is not None and saved.phone == "03001234567"
+
+
+async def test_sign_up_then_order_in_one_go_credits_the_sponsor(client, db_session):
+    from app.tests.conftest import RECEIPT
+
+    sponsor = await create_user(db_session, "one-go-sponsor@example.com")
+    await create_active_affiliate(db_session, sponsor, "ONEGO1")
+    package = await create_package(db_session, [await create_course(db_session)], price=Decimal("2000"), commission_rate=Decimal("10"))
+    await db_session.commit()
+
+    signed = await client.post(
+        f"{BASE}/auth/register",
+        json={"name": "One Go", "email": "one-go@example.com", "password": "Password123!", "phone": "03001112223", "referralCode": "ONEGO1"},
+    )
+    assert signed.status_code == 201
+    token = signed.json()["tokens"]["accessToken"]
+    placed = await client.post(
+        f"{BASE}/orders",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"packageId": str(package.id), "paymentMethod": "jazzcash", "proofUrl": RECEIPT, "paymentReference": "TID123", "affiliateCode": "ONEGO1"},
+    )
+    assert placed.status_code == 201 and placed.json()["status"] == "pending"

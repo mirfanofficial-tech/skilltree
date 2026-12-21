@@ -16,7 +16,6 @@ import { CardSkeleton, EmptyState, ErrorState } from '@/components/ui/States';
 import { useDebounce } from '@/hooks/useDebounce';
 import { catalogService } from '@/services/catalogService';
 import { errorMessage } from '@/services/errors';
-import { formatCurrency } from '@/utils/format';
 
 interface ComparisonRow {
   feature: string;
@@ -62,12 +61,6 @@ export default function PackagesPage() {
   ];
 
   const comparisonRows: ComparisonRow[] = [
-    {
-      feature: 'Price',
-      values: Object.fromEntries(
-        packages.map((pkg) => [pkg.id, <span key={pkg.id} className="font-semibold">{formatCurrency(pkg.price, pkg.currency)}</span>]),
-      ),
-    },
     {
       feature: 'Number of courses',
       values: Object.fromEntries(packages.map((pkg) => [pkg.id, `${pkg.courses.length} courses`])),
@@ -133,7 +126,7 @@ export default function PackagesPage() {
         <PageHeader
           eyebrow="Catalog"
           title="Choose your package"
-          description="Compare prices, included courses and commission rates. All packages here are active and ready to purchase."
+          description="Compare included courses and commission rates. Open a package to see its price. All packages here are active and ready to purchase."
           actions={
             <Link to="/#faq" className={buttonClasses('outline', 'md')}>
               Questions? Read the FAQ
@@ -239,13 +232,7 @@ export default function PackagesPage() {
                             </ul>
                           </div>
 
-                          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-ink-100 pt-4 dark:border-ink-800">
-                            <div>
-                              <p className="text-xs text-ink-400 dark:text-ink-500">Price</p>
-                              <p className="text-lg font-bold text-ink-900 transition-colors group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-300">
-                                {formatCurrency(pkg.price, pkg.currency)}
-                              </p>
-                            </div>
+                          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-ink-100 pt-4 dark:border-ink-800">
                             <div>
                               <p className="text-xs text-ink-400 dark:text-ink-500">Commission</p>
                               <p className="text-lg font-bold text-brand-600 dark:text-brand-400">{pkg.commissionPercent}%</p>
@@ -289,7 +276,7 @@ export default function PackagesPage() {
               Compare packages
             </h2>
             <p className="section-lead mt-2">
-              A side-by-side view of price, course count, commission and availability.
+              A side-by-side view of course count, commission and availability.
             </p>
           </div>
           <p className="flex items-center gap-2 text-xs text-ink-500 dark:text-ink-400">

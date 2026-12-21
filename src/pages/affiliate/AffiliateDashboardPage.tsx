@@ -183,17 +183,17 @@ export default function AffiliateDashboardPage() {
             <Card className="relative overflow-hidden">
               {hasPackage && (
                 // Corner ribbon naming the member's package.
-                <div className="pointer-events-none absolute right-0 top-0 h-[132px] w-[132px] overflow-hidden" aria-hidden="true">
-                  <div className="absolute right-[-52px] top-[28px] w-[210px] rotate-45 bg-gradient-to-r from-rose-600 to-red-700 py-1 text-center shadow-md">
+                <div className="pointer-events-none absolute left-0 top-0 h-[132px] w-[132px] overflow-hidden" aria-hidden="true">
+                  <div className="absolute left-[-52px] top-[28px] w-[210px] -rotate-45 bg-gradient-to-r from-rose-600 to-red-700 py-1 text-center shadow-md">
                     <span className="block truncate px-10 text-[11px] font-extrabold uppercase tracking-wide text-white">
                       {data?.packageName ?? 'Member'}
                     </span>
                   </div>
                 </div>
               )}
-              <CardBody className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <CardBody className={clsx('flex flex-col gap-5 sm:flex-row sm:items-center', hasPackage && 'pt-20 sm:pl-28 sm:pt-5')}>
                 <AvatarPicker />
-                <div className={clsx('min-w-0 flex-1', hasPackage && 'sm:pr-14')}>
+                <div className="min-w-0 flex-1">
                   <h2 id="affiliate-me-heading" className="truncate text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                     {user?.name ?? profile.user.name}
                   </h2>

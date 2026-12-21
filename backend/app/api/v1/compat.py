@@ -40,6 +40,7 @@ from app.core.payments import (
     is_manual_payment_method,
 )
 from app.core.permissions import has_permission, permissions_of
+from app.core.rate_limit import rate_limiter
 from app.core.storage import storage
 from app.db.session import get_db
 from app.models.affiliate import Affiliate, AffiliateStatus
@@ -708,12 +709,20 @@ async def register(body: dict[str, Any], request: Request, db: AsyncSession = De
     full_name = str(body.get("name") or body.get("full_name") or "").strip()
     email = str(body.get("email") or "").strip()
     password = str(body.get("password") or "")
+    phone = str(body.get("phone") or "").strip()[:32] or None
     ref = body.get("referral_code") or body.get("referralCode")
+    if ref and not await db.scalar(
+        select(Affiliate.id).where(
+            Affiliate.referral_code == str(ref).strip().upper(), Affiliate.status == AffiliateStatus.ACTIVE
+        )
+    ):
+        raise ValidationError("That sponsor code was not found. Check it, or leave the field empty.")
     try:
         data = BackendRegisterIn(
             full_name=full_name,
             email=email,
             password=password,
+            phone=phone,
             referral_code=str(ref) if ref else None,
         )
     except Exception as exc:
@@ -723,6 +732,25 @@ async def register(body: dict[str, Any], request: Request, db: AsyncSession = De
     if user is None:  # pragma: no cover - defensive
         raise NotFoundError("Account not found after registration.")
     return {"user": await frontend_user(db, user), "tokens": tokens_out(tokens)}
+
+
+@router.get("/sponsors/{code}")
+async def check_sponsor(code: str, request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Whether a sponsor code is real, with just enough to recognise the person (no contact details)."""
+    await rate_limiter.check(f"sponsor:ip:{client_ip(request)}", 30, 60)
+    affiliate = await db.scalar(
+        select(Affiliate)
+        .options(selectinload(Affiliate.user), selectinload(Affiliate.rank))
+        .where(Affiliate.referral_code == code.strip().upper(), Affiliate.status == AffiliateStatus.ACTIVE)
+    )
+    if affiliate is None or affiliate.user is None:
+        return {"valid": False}
+    return {
+        "valid": True,
+        "name": short_name(affiliate.user.full_name or ""),
+        "rank": affiliate.rank.name if affiliate.rank else None,
+        "joined": affiliate.created_at.strftime("%b %Y") if affiliate.created_at else None,
+    }
 
 
 @router.post("/auth/login", dependencies=[Depends(require_captcha)])

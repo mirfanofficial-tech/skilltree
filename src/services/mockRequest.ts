@@ -411,6 +411,20 @@ export async function mockRequest<T>(
   const db = loadDb();
 
   // ---------- Authentication ----------
+  const sponsorLookup = path.match(/^\/sponsors\/([^/]+)$/);
+  if (sponsorLookup && method === 'GET') {
+    const code = decodeURIComponent(sponsorLookup[1]).toUpperCase();
+    const found = db.affiliates.find((item) => item.code.toUpperCase() === code && item.status === 'approved');
+    if (!found) return { valid: false } as T;
+    const [first, ...rest] = found.user.name.split(' ');
+    return {
+      valid: true,
+      name: rest.length ? `${first} ${rest[rest.length - 1][0]}.` : first,
+      rank: found.rank?.name ?? null,
+      joined: new Date(found.joinedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+    } as T;
+  }
+
   if (path === '/auth/register' && method === 'POST') {
     const email = String(body?.email || '').toLowerCase().trim();
     if (db.users.some((user) => user.email.toLowerCase() === email)) fail('An account with this email already exists.', 409);

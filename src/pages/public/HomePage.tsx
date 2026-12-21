@@ -35,7 +35,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { catalogService } from '@/services/catalogService';
 import { contentService } from '@/services/contentService';
 import { errorMessage } from '@/services/errors';
-import { formatCurrency, formatDuration, titleCase } from '@/utils/format';
+import { formatDuration, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
 
 const START_POPUP_KEY = 'skilltree_start_popup_seen';
@@ -279,15 +279,9 @@ export default function HomePage() {
                     <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-500 dark:text-ink-300">
                       {pkg.description}
                     </p>
-                    <div className="mt-5 flex items-end justify-between gap-3 border-t border-ink-100 pt-4 dark:border-ink-800">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-500">Package price</p>
-                        <p className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink-950 transition-colors group-hover:text-brand-700 dark:text-white dark:group-hover:text-accent-300">
-                          {formatCurrency(pkg.price, pkg.currency)}
-                        </p>
-                      </div>
-                      <p className="text-right text-[10px] font-medium uppercase tracking-wider text-ink-500">
-                        <span className="block text-xs font-bold normal-case tracking-tight text-brand-700 dark:text-accent-300">
+                    <div className="mt-5 border-t border-ink-100 pt-4 dark:border-ink-800">
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-ink-500">
+                        <span className="block text-sm font-bold normal-case tracking-tight text-brand-700 dark:text-accent-300">
                           {pkg.commissionPercent}% commission
                         </span>
                         one-level only
