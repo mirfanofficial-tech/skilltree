@@ -127,7 +127,7 @@ export default function AffiliateProductsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Affiliate program"
-        title="Products"
+        title="Sell Products"
         description="Share a product link. You earn when the customer's payment is confirmed."
       />
 

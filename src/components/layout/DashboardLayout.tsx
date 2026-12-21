@@ -88,7 +88,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
   ],
   affiliate: [
     item('/affiliate', 'Dashboard', LayoutDashboard, true),
-    item('/affiliate/products', 'Products', ShoppingBag),
+    item('/affiliate/products', 'Sell Products', ShoppingBag),
     item('/affiliate/referrals', 'My Affiliates', UserPlus),
     item('/affiliate/discount-code', 'My Discount Code', Ticket),
     item('/affiliate/links', 'Link Generator', Link2),
