@@ -194,7 +194,7 @@ export default function PackagesPage() {
                           <CourseThumb
                             title={pkg.name}
                             src={pkg.thumbnail || pkg.courses.find((item) => item.thumbnail)?.thumbnail}
-                            className="h-32 w-full rounded-t-xl bg-gradient-to-br from-brand-50 to-canvas-soft transition-transform duration-300 ease-out motion-reduce:transform-none group-hover:scale-[1.04]"
+                            className="h-[12.5rem] w-full rounded-t-xl bg-gradient-to-br from-brand-50 to-canvas-soft transition-transform duration-300 ease-out motion-reduce:transform-none group-hover:scale-[1.04]"
                           />
                           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
                             {pkg.featured && (

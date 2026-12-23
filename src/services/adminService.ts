@@ -34,6 +34,8 @@ export const adminService = {
     api.patch<Package>(`/admin/packages/${id}/status`, { status }),
   reorderPackages: (ids: string[]) => api.post<Package[]>('/admin/packages/reorder', { ids }),
 
+  moveCourse: (id: string, direction: 'up' | 'down') =>
+    api.post<{ moved: boolean; sortOrder: number }>(`/admin/courses/${id}/move`, { direction }),
   courses: (params?: AdminParams) => api.get<Paginated<Course>>('/admin/courses', params),
   course: (id: string) => api.get<Course>(`/admin/courses/${id}`),
   uploadCourseImage: (image: string) => api.post<{ key: string; url: string }>('/admin/course-images', { image }),

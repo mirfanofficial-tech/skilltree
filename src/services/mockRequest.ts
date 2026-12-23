@@ -1430,6 +1430,20 @@ export async function mockRequest<T>(
     return ids.map((id) => withCourses(db, db.packages.find((item) => item.id === id)!)) as T;
   }
 
+  const courseMove = path.match(/^\/admin\/courses\/([^/]+)\/move$/);
+  if (courseMove && method === 'POST') {
+    const ordered = [...db.courses].sort((a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title));
+    const index = ordered.findIndex((item) => item.id === courseMove[1]);
+    if (index < 0) fail('Course not found.', 404);
+    const target = body?.direction === 'up' ? index - 1 : index + 1;
+    if (target >= 0 && target < ordered.length) [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    ordered.forEach((item, position) => {
+      item.sortOrder = position + 1;
+    });
+    saveDb(db);
+    return { moved: true, sortOrder: ordered.findIndex((item) => item.id === courseMove[1]) + 1 } as T;
+  }
+
   if (path === '/admin/courses' && method === 'GET') {
     const items = [...db.courses]
       .filter((item) => !params.status || item.status === params.status)

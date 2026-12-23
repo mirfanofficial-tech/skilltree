@@ -1,6 +1,6 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import clsx from 'clsx';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 const control =
   'block w-full rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-sm transition placeholder:text-ink-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:bg-ink-100 dark:border-ink-700 dark:bg-ink-950 dark:text-white dark:placeholder:text-ink-500 dark:disabled:bg-ink-800';
@@ -39,10 +39,27 @@ export function FormField({ label, error, hint, required, htmlFor, children, cla
 }
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
-  { className, ...props },
+  { className, type, ...props },
   ref,
 ) {
-  return <input ref={ref} className={clsx(control, className)} {...props} />;
+  const [shown, setShown] = useState(false);
+  if (type !== 'password') return <input ref={ref} type={type} className={clsx(control, className)} {...props} />;
+  // Password fields get an eye button that shows or hides what was typed.
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <div className="relative">
+      <input ref={ref} type={shown ? 'text' : 'password'} className={clsx(control, 'pr-11', className)} {...props} />
+      <button
+        type="button"
+        onClick={() => setShown((value) => !value)}
+        aria-label={shown ? 'Hide password' : 'Show password'}
+        aria-pressed={shown}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-ink-400 transition hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 dark:hover:text-ink-200"
+      >
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(

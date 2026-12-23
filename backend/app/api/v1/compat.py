@@ -1791,6 +1791,35 @@ async def admin_create_package(
     return package_out(await db.scalar(package_query().where(Package.id == package.id)), request)
 
 
+@router.post("/admin/courses/{course_id}/move")
+async def admin_move_course(
+    course_id: UUID,
+    body: dict[str, Any],
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Move a course one place up or down in the public order.
+
+    All courses are renumbered 1, 2, 3... first, so courses that shared a number
+    (or sit on another admin page) still move by exactly one place.
+    """
+    direction = body.get("direction")
+    if direction not in ("up", "down"):
+        raise ValidationError("Direction must be up or down.")
+    courses = list((await db.scalars(select(Course).order_by(Course.sort_order.asc(), Course.title.asc()))).all())
+    index = next((i for i, item in enumerate(courses) if item.id == course_id), None)
+    if index is None:
+        raise NotFoundError("Course not found.")
+    target = index - 1 if direction == "up" else index + 1
+    if 0 <= target < len(courses):
+        courses[index], courses[target] = courses[target], courses[index]
+    for position, item in enumerate(courses, start=1):
+        item.sort_order = position
+    await audit(db, admin, "course.moved", "Course", course_id, {"direction": direction})
+    await db.commit()
+    return {"moved": True, "sortOrder": next(item.sort_order for item in courses if item.id == course_id)}
+
+
 @router.post("/admin/packages/reorder")
 async def admin_reorder_packages(
     body: dict[str, Any],

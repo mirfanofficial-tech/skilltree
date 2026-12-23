@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Pencil, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus } from 'lucide-react';
 import type { Course, CourseStatus } from '@/types';
 import { adminService } from '@/services/adminService';
 import { StatusBadge } from '@/components/ui/Badge';
@@ -49,6 +49,16 @@ export default function AdminCoursesPage() {
       }),
   });
 
+  const moveMutation = useMutation({
+    mutationFn: ({ id, direction }: { id: string; direction: 'up' | 'down' }) => adminService.moveCourse(id, direction),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog'] });
+      notify.success('Course order updated.');
+    },
+    onError: (err: Error) => notify.error(err.message || 'Could not move the course.'),
+  });
+
   const statusMutation = useMutation({
     mutationFn: ({ id, status: nextStatus }: StatusChange) => adminService.setCourseStatus(id, nextStatus),
     onSuccess: (_result, variables) => {
@@ -92,7 +102,29 @@ export default function AdminCoursesPage() {
     {
       key: 'order',
       header: 'Order',
-      cell: (row) => <span className="text-slate-500 dark:text-slate-400">{row.sortOrder}</span>,
+      cell: (row) => (
+        <div className="flex items-center gap-1">
+          <span className="w-5 text-center text-xs text-slate-500 dark:text-slate-400">{row.sortOrder}</span>
+          <button
+            type="button"
+            aria-label={`Move ${row.title} up`}
+            disabled={moveMutation.isPending}
+            onClick={() => moveMutation.mutate({ id: row.id, direction: 'up' })}
+            className={buttonClasses('ghost', 'sm')}
+          >
+            <ArrowUp className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${row.title} down`}
+            disabled={moveMutation.isPending}
+            onClick={() => moveMutation.mutate({ id: row.id, direction: 'down' })}
+            className={buttonClasses('ghost', 'sm')}
+          >
+            <ArrowDown className="h-4 w-4" />
+          </button>
+        </div>
+      ),
       hiddenOnMobile: true,
     },
     {
@@ -120,7 +152,7 @@ export default function AdminCoursesPage() {
       <PageHeader
         eyebrow="Administration"
         title="Courses"
-        description="Manage course content and lessons. Display order is set in the course editor."
+        description="Manage course content and lessons. Use the arrows to change the order courses appear in on the website."
         actions={
           <Link to="/admin/courses/new" className={buttonClasses('primary', 'md')}>
             <Plus className="h-4 w-4" /> New course

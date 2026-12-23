@@ -47,7 +47,8 @@ export default function AffiliateDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <Reveal>
+      {/* On a phone the member card comes first, so the intro and note are for larger screens. */}
+      <Reveal className="hidden sm:block">
         <PageHeader
           eyebrow="Affiliate program"
           title="Affiliate dashboard"
@@ -82,6 +83,7 @@ export default function AffiliateDashboardPage() {
       </Reveal>
 
       {/* Commission model is stated prominently on every affiliate view. */}
+      <div className="hidden sm:block">
       <InfoNote tone="info">
         <p className="flex items-start gap-2 font-medium">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -90,6 +92,7 @@ export default function AffiliateDashboardPage() {
             : 'You earn commission on every product you sell. Buy a package to also build your network and earn on package sales.'}
         </p>
       </InfoNote>
+      </div>
 
       {isLoading ? (
         <PageLoading label="Loading affiliate dashboard…" />
@@ -139,7 +142,7 @@ export default function AffiliateDashboardPage() {
             <Card className="relative overflow-hidden">
               {hasPackage && (
                 // Corner ribbon naming the member's package.
-                <div className="pointer-events-none absolute left-0 top-0 h-[150px] w-[150px] overflow-hidden rounded-tl-3xl" aria-hidden="true">
+                <div className="pointer-events-none absolute left-0 top-0 hidden h-[150px] w-[150px] overflow-hidden rounded-tl-3xl sm:block" aria-hidden="true">
                   <div className="absolute left-[-66px] top-[34px] flex h-8 w-[260px] -rotate-45 items-center justify-center bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 ring-1 ring-red-900/20">
                     <span
                       className={clsx(
@@ -152,7 +155,7 @@ export default function AffiliateDashboardPage() {
                   </div>
                 </div>
               )}
-              <CardBody className={clsx('flex flex-col gap-5 sm:flex-row sm:items-center', hasPackage && 'pt-28 sm:pl-32 sm:pt-5')}>
+              <CardBody className={clsx('flex flex-col gap-5 sm:flex-row sm:items-center', hasPackage && 'sm:pl-32 sm:pt-5')}>
                 <AvatarPicker />
                 <div className="min-w-0 flex-1">
                   <h2 id="affiliate-me-heading" className="truncate text-xl font-bold tracking-tight text-slate-900 dark:text-white">

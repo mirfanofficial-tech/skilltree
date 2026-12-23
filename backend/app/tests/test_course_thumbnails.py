@@ -70,3 +70,27 @@ async def test_package_thumbnail_by_link_or_upload(client, db_session):
     assert (await client.put(url, json={"featured": True}, headers=admin)).json()["thumbnailKey"] == key
     assert (await client.put(url, json={"thumbnail": "http://insecure.example/a.jpg"}, headers=admin)).status_code == 422
     assert (await client.put(url, json={"thumbnail": ""}, headers=admin)).json()["thumbnail"] == ""
+
+
+async def test_admin_moves_a_course_one_place_even_when_numbers_tie(client, db_session):
+    first = await create_course(db_session, "alpha")
+    second = await create_course(db_session, "beta")
+    third = await create_course(db_session, "gamma")
+    for course, title in ((first, "Alpha"), (second, "Beta"), (third, "Gamma")):
+        course.title = title
+    admin = await admin_headers(db_session)
+    await db_session.commit()
+
+    async def titles():
+        rows = (await client.get(f"{BASE}/courses?pageSize=50")).json()
+        return [row["title"] for row in rows if row["title"] in {"Alpha", "Beta", "Gamma"}]
+
+    assert (await client.post(f"{BASE}/admin/courses/{third.id}/move", json={"direction": "up"}, headers=admin)).status_code == 200
+    assert await titles() == ["Alpha", "Gamma", "Beta"]
+    await client.post(f"{BASE}/admin/courses/{third.id}/move", json={"direction": "up"}, headers=admin)
+    assert await titles() == ["Gamma", "Alpha", "Beta"]
+    # The top course cannot go higher, and a bad direction is refused.
+    await client.post(f"{BASE}/admin/courses/{third.id}/move", json={"direction": "up"}, headers=admin)
+    assert await titles() == ["Gamma", "Alpha", "Beta"]
+    assert (await client.post(f"{BASE}/admin/courses/{first.id}/move", json={"direction": "left"}, headers=admin)).status_code == 422
+    assert second.id is not None

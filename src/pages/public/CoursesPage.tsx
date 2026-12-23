@@ -54,7 +54,7 @@ export default function CoursesPage() {
           )}
           {!isLoading && !isError && courses.length > 0 && (
             <Stagger className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {courses.slice(0, 12).map((course) => {
+              {courses.map((course) => {
                 const totalSeconds = course.lessons.reduce((sum, lesson) => sum + lesson.durationSeconds, 0);
                 return (
                   <StaggerItem key={course.id} className="h-full">
@@ -63,7 +63,7 @@ export default function CoursesPage() {
                         <CourseThumb
                           title={course.title}
                           src={course.thumbnail}
-                          className="h-40 w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                          className="h-[12.5rem] w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
                         />
                       </Link>
                       <CardBody className="p-6">

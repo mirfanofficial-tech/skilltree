@@ -305,6 +305,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           >
             <Menu className="h-5 w-5" />
           </button>
+          <Logo className="lg:hidden [&_svg]:h-8" />
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}

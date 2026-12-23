@@ -261,7 +261,7 @@ export default function HomePage() {
                     <CourseThumb
                       title={pkg.name}
                       src={pkg.thumbnail || pkg.courses.find((item) => item.thumbnail)?.thumbnail}
-                      className="h-40 w-full transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transform-none"
+                      className="h-[12.5rem] w-full transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transform-none"
                     />
                     <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-canvas-soft/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-900 shadow-sm">
                       <Sparkles className="h-3 w-3" aria-hidden="true" /> Featured
@@ -354,7 +354,7 @@ export default function HomePage() {
                       <CourseThumb
                         title={course.title}
                         src={course.thumbnail}
-                        className="h-40 w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                        className="h-[12.5rem] w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
                       />
                     </Link>
                     <CardBody className="p-6">
