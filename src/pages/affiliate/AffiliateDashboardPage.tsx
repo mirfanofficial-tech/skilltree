@@ -161,7 +161,6 @@ export default function AffiliateDashboardPage() {
                   <h2 id="affiliate-me-heading" className="truncate text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                     {user?.name ?? profile.user.name}
                   </h2>
-                  <p className="truncate text-sm text-slate-500 dark:text-slate-400">{profile.user.email}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <StatusBadge status={profile.status} />
                     {hasPackage ? (
