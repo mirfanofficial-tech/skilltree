@@ -72,3 +72,27 @@ async def test_content_admin_routes_reject_students_and_bad_input(client, db_ses
     assert blank.status_code == 422
     missing = await client.delete(f"{BASE}/admin/faqs/not-an-id", headers=admin)
     assert missing.status_code == 404
+
+
+async def test_team_member_picture_is_a_link_or_upload_and_shows_a_full_address(client, db_session):
+    boss = await create_user(db_session, "team-admin@example.com", UserRole.ADMIN)
+    await db_session.commit()
+    admin = auth_headers(boss)
+    url = f"{BASE}/admin/team"
+    base = {"name": "Alex", "role": "Trainer"}
+
+    plain = await client.post(url, json=base, headers=admin)
+    assert plain.status_code == 201 and plain.json()["photo"] == "" and plain.json()["photoKey"] == ""
+
+    linked = await client.post(url, json={**base, "photoKey": "https://example.com/a.jpg"}, headers=admin)
+    assert linked.status_code == 201 and linked.json()["photo"] == "https://example.com/a.jpg"
+
+    name = "0123456789abcdef0123456789abcdef.png"
+    uploaded = await client.post(url, json={**base, "photoKey": name}, headers=admin)
+    assert uploaded.status_code == 201
+    assert uploaded.json()["photo"].endswith(f"/api/v1/compat/course-images/{name}")
+    # The public list carries the same address.
+    assert any(item["photo"].endswith(name) for item in (await client.get(f"{BASE}/team")).json())
+
+    for bad in ("javascript:alert(1)", "http://example.com/a.jpg", "../../etc/passwd"):
+        assert (await client.post(url, json={**base, "photoKey": bad}, headers=admin)).status_code == 422, bad

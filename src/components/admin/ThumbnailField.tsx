@@ -22,7 +22,7 @@ export function ThumbnailField({
   onChange: (key: string, url: string) => void;
   onBusy: (busy: boolean) => void;
   /** What the picture belongs to, for the wording. */
-  noun?: 'course' | 'package';
+  noun?: 'course' | 'package' | 'team member';
 }) {
   const [link, setLink] = useState('');
   const [working, setWorking] = useState(false);
@@ -73,12 +73,12 @@ export function ThumbnailField({
   return (
     <div className="space-y-3">
       {value ? (
-        <div className="relative w-full max-w-xs">
+        <div className={`relative w-full ${noun === 'team member' ? 'max-w-[10rem]' : 'max-w-xs'}`}>
           <img
             src={preview}
             alt={`${noun} thumbnail preview`}
             referrerPolicy="no-referrer"
-            className="aspect-video w-full rounded-xl border border-slate-200 object-cover dark:border-slate-700"
+            className={`w-full rounded-xl border border-slate-200 object-cover dark:border-slate-700 ${noun === 'team member' ? 'aspect-square max-w-[10rem]' : 'aspect-video'}`}
           />
           <button
             type="button"
@@ -124,7 +124,11 @@ export function ThumbnailField({
           <div>
             <p className="font-semibold text-slate-800 dark:text-slate-100">Picture to use</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
-              <li>Wide, 16:9 shape, for example 1280 × 720 pixels. Other shapes are cropped to fit the cards.</li>
+              <li>
+                {noun === 'team member'
+                  ? 'A square picture of the face or logo, for example 600 × 600 pixels. Other shapes are cropped to a square.'
+                  : 'Wide, 16:9 shape, for example 1280 × 720 pixels. Other shapes are cropped to fit the cards.'}
+              </li>
               <li>JPG, PNG or WebP, up to 2 MB. Uploaded pictures are shrunk to web size for you.</li>
               <li>Keep the main subject and any text in the middle, because card edges are trimmed.</li>
               <li>Use only pictures you own or have the right to use.</li>

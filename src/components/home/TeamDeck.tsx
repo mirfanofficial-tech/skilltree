@@ -44,12 +44,23 @@ function FlipCard({ member }: { member: TeamMember }) {
         transition={{ duration: reduced ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className={`${face} border-ink-200/70 bg-white dark:border-ink-800 dark:bg-ink-900`}>
-          <span
-            className={`flex h-24 w-24 items-center justify-center rounded-[1.75rem] bg-gradient-to-br font-display text-2xl font-bold text-white shadow-inner ${gradientFor(member.name)}`}
-            aria-hidden="true"
-          >
-            {initials(member.name)}
-          </span>
+          {member.photo ? (
+            <img
+              src={member.photo}
+              alt={member.name}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="h-24 w-24 rounded-[1.75rem] object-cover shadow-inner"
+            />
+          ) : (
+            <span
+              className={`flex h-24 w-24 items-center justify-center rounded-[1.75rem] bg-gradient-to-br font-display text-2xl font-bold text-white shadow-inner ${gradientFor(member.name)}`}
+              aria-hidden="true"
+            >
+              {initials(member.name)}
+            </span>
+          )}
           <h3 className="mt-6 font-display text-lg font-semibold tracking-tight text-ink-950 dark:text-white">
             {member.name}
           </h3>

@@ -3,10 +3,11 @@
 Served under ``/compat`` with the camelCase shapes the React app expects.
 """
 
+import re
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,18 @@ from app.models.user import User
 from app.services import audit_service
 
 router = APIRouter(prefix="/compat", tags=["frontend-compat"])
+
+
+UPLOAD_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
+
+
+def _image_url(request: Request, value: str) -> str:
+    """The address of a link or uploaded picture; empty when there is none."""
+    if not value:
+        return ""
+    if value.startswith("https://"):
+        return value
+    return f"{str(request.base_url).rstrip('/')}/api/v1/compat/course-images/{value}"
 
 
 def _text(max_length: int, min_length: int = 1) -> Any:
@@ -51,6 +64,14 @@ class TeamMemberIn(ContentIn):
     role: Annotated[str, _text(120)]
     bio: Annotated[str, _text(2000, 0)] = ""
     tags: list[Annotated[str, _text(40)]] = Field(default_factory=list, max_length=10)
+    # An https link, or the name of a picture uploaded through the course image upload.
+    photoKey: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+    @model_validator(mode="after")
+    def photo_is_a_link_or_upload(self) -> "TeamMemberIn":
+        if self.photoKey and not (UPLOAD_NAME.match(self.photoKey) or re.match(r"^https://\S+$", self.photoKey)):
+            raise ValueError("The picture must be an https link or an uploaded image.")
+        return self
 
 
 class FaqIn(ContentIn):
@@ -68,8 +89,10 @@ class CommunityLinkIn(ContentIn):
 def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str, ...], label: str) -> None:
     """Add the public list and admin CRUD routes for one content type."""
 
-    def out(row: Any) -> dict[str, Any]:
+    def out(row: Any, request: Request) -> dict[str, Any]:
         data = {name: getattr(row, name) for name in fields}
+        if "photoKey" in fields:
+            data["photo"] = _image_url(request, data["photoKey"])
         return {"id": str(row.id), **data, "sortOrder": row.sort_order, "isActive": row.is_active}
 
     def apply(row: Any, body: ContentIn) -> None:
@@ -78,11 +101,11 @@ def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str,
         row.sort_order = body.sortOrder
         row.is_active = body.isActive
 
-    async def rows(db: AsyncSession, active_only: bool) -> list[dict[str, Any]]:
+    async def rows(db: AsyncSession, request: Request, active_only: bool) -> list[dict[str, Any]]:
         query = select(model).order_by(model.sort_order.asc(), model.created_at.asc())
         if active_only:
             query = query.where(model.is_active.is_(True))
-        return [out(row) for row in (await db.scalars(query)).all()]
+        return [out(row, request) for row in (await db.scalars(query)).all()]
 
     async def find(db: AsyncSession, item_id: str) -> Any:
         try:
@@ -93,14 +116,15 @@ def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str,
             raise NotFoundError(f"{label} not found.")
         return row
 
-    async def public_list(db: AsyncSession = Depends(get_db)):
-        return await rows(db, active_only=True)
+    async def public_list(request: Request, db: AsyncSession = Depends(get_db)):
+        return await rows(db, request, active_only=True)
 
-    async def admin_list(admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
-        return await rows(db, active_only=False)
+    async def admin_list(request: Request, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+        return await rows(db, request, active_only=False)
 
     async def create(
         body: schema,  # type: ignore[valid-type]
+        request: Request,
         admin: User = Depends(require_admin),
         db: AsyncSession = Depends(get_db),
     ):
@@ -110,11 +134,12 @@ def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str,
         await db.flush()
         await audit_service.record(db, admin.id, f"{path}.created", model.__name__, row.id)
         await db.commit()
-        return out(row)
+        return out(row, request)
 
     async def update(
         item_id: str,
         body: schema,  # type: ignore[valid-type]
+        request: Request,
         admin: User = Depends(require_admin),
         db: AsyncSession = Depends(get_db),
     ):
@@ -122,7 +147,7 @@ def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str,
         apply(row, body)
         await audit_service.record(db, admin.id, f"{path}.updated", model.__name__, row.id)
         await db.commit()
-        return out(row)
+        return out(row, request)
 
     async def delete(item_id: str, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
         row = await find(db, item_id)
@@ -141,6 +166,6 @@ def _register(path: str, model: Any, schema: type[ContentIn], fields: tuple[str,
 
 
 _register("reviews", Review, ReviewIn, ("name", "detail", "quote", "rating", "videoUrl"), "Review")
-_register("team", TeamMember, TeamMemberIn, ("name", "role", "bio", "tags"), "Team member")
+_register("team", TeamMember, TeamMemberIn, ("name", "role", "bio", "tags", "photoKey"), "Team member")
 _register("faqs", Faq, FaqIn, ("question", "answer"), "FAQ")
 _register("community", CommunityLink, CommunityLinkIn, ("platform", "label", "url"), "Community link")

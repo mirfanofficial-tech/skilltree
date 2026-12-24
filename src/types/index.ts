@@ -466,6 +466,10 @@ export interface TeamMember extends ContentItem {
   role: string;
   bio: string;
   tags: string[];
+  /** What is stored for the picture: an https link or an uploaded file name. */
+  photoKey?: string;
+  /** The picture's full address; empty when there is none. */
+  photo?: string;
 }
 
 export interface Faq extends ContentItem {

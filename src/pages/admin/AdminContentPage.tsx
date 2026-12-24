@@ -14,6 +14,7 @@ import { Checkbox, FormField, Input, Select, Textarea } from '@/components/ui/Fo
 import { PageHeader } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState } from '@/components/ui/States';
+import { ThumbnailField } from '@/components/admin/ThumbnailField';
 import { contentService, type ContentInput } from '@/services/contentService';
 import { errorMessage } from '@/services/errors';
 import type { ContentKind, ContentMap } from '@/types';
@@ -22,7 +23,7 @@ import { notify } from '@/utils/toast';
 interface Field {
   name: string;
   label: string;
-  type?: 'textarea' | 'rating' | 'tags' | 'platform' | 'url';
+  type?: 'textarea' | 'rating' | 'tags' | 'platform' | 'url' | 'image';
   required?: boolean;
   maxLength?: number;
   hint?: string;
@@ -90,6 +91,7 @@ const configs: Record<ContentKind, Config> = {
       { name: 'role', label: 'Role', required: true, maxLength: 120 },
       { name: 'bio', label: 'Bio', type: 'textarea', maxLength: 2000 },
       { name: 'tags', label: 'Tags', type: 'tags', hint: 'Separate with commas, up to 10.' },
+      { name: 'photoKey', label: 'Picture or logo', type: 'image' },
     ],
   },
   faqs: {
@@ -157,6 +159,8 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
   const [editing, setEditing] = useState<Item | null>(null);
   const [form, setForm] = useState<{ values: Draft; isActive: boolean } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [deleting, setDeleting] = useState<Item | null>(null);
 
   const itemsQuery = useQuery({
@@ -201,6 +205,7 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
     const nextOrder = Math.max(0, ...items.map((row) => row.sortOrder)) + 1;
     setEditing(item);
     setErrors({});
+    setPhotoPreview(String((item as unknown as Record<string, unknown> | null)?.photo ?? ''));
     setForm(toDraft(config, item, nextOrder));
   };
 
@@ -209,7 +214,13 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
     if (!form) return;
     const found = validate(config, form.values);
     setErrors(found);
-    if (Object.keys(found).length === 0) saveMutation.mutate(toPayload(config, form.values, form.isActive));
+    if (photoBusy) return;
+    if (Object.keys(found).length === 0) {
+      const payload = toPayload(config, form.values, form.isActive) as unknown as Record<string, unknown>;
+      // The address too, so the demo backend can show the picture; the server works it out itself.
+      if (config.fields.some((field) => field.type === 'image')) payload.photo = photoPreview;
+      saveMutation.mutate(payload as unknown as ContentInput<ContentKind>);
+    }
   };
 
   const setValue = (name: string, value: string) =>
@@ -296,7 +307,7 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
             <Button variant="ghost" onClick={close}>
               Cancel
             </Button>
-            <Button onClick={() => submit()} loading={saveMutation.isPending}>
+            <Button onClick={() => submit()} loading={saveMutation.isPending} disabled={photoBusy}>
               Save
             </Button>
           </>
@@ -320,7 +331,18 @@ export default function AdminContentPage({ kind }: { kind: ContentKind }) {
                   hint={field.hint}
                   error={errors[field.name]}
                 >
-                  {field.type === 'platform' ? (
+                  {field.type === 'image' ? (
+                    <ThumbnailField
+                      noun="team member"
+                      value={form.values[field.name]}
+                      preview={photoPreview}
+                      onChange={(key, url) => {
+                        setValue(field.name, key);
+                        setPhotoPreview(url);
+                      }}
+                      onBusy={setPhotoBusy}
+                    />
+                  ) : field.type === 'platform' ? (
                     <Select {...props} onChange={(event) => setValue(field.name, event.target.value)}>
                       {PLATFORMS.map(([value, label]) => (
                         <option key={value} value={value}>
