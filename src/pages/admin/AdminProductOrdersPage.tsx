@@ -165,7 +165,7 @@ export default function AdminProductOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Administration" title="Product orders" description="Check each payment receipt, then follow the order to delivery." />
+      <PageHeader eyebrow="Administration" title="Product sales" description="Check each payment receipt, then follow the order to delivery." />
 
       <Tabs
         value={status}

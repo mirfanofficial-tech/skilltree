@@ -12,12 +12,14 @@ import {
   BookOpen,
   ChartColumn,
   Inbox,
+  ChevronDown,
   ChevronLeft,
   ClipboardList,
   DatabaseBackup,
   Gauge,
   Gem,
   Gift,
+  Store,
   Share2,
   ShoppingBag,
   Truck,
@@ -59,7 +61,7 @@ import { adminAccess } from '@/utils/permissions';
 import { initials, titleCase } from '@/utils/format';
 import { notify } from '@/utils/toast';
 
-type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean };
+type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean; children?: NavItem[] };
 type Panel = 'student' | 'affiliate' | 'admin';
 
 const PANEL_LABELS: Record<Panel, string> = {
@@ -73,6 +75,12 @@ const item = (to: string, label: string, Icon: LucideIcon, end?: boolean): NavIt
   label,
   icon: <Icon className="h-5 w-5 shrink-0" strokeWidth={1.6} aria-hidden="true" />,
   end,
+});
+
+/** A menu with items under it; `to` is only a key, the group itself does not link anywhere. */
+const group = (key: string, label: string, Icon: LucideIcon, children: NavItem[]): NavItem => ({
+  ...item(key, label, Icon),
+  children,
 });
 
 /** Without a package an affiliate sells products and withdraws earnings; the rest is for building a network. */
@@ -109,9 +117,11 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
     item('/admin', 'Overview', Gauge, true),
     item('/admin/packages', 'Packages', Package),
     item('/admin/courses', 'Courses & lessons', BookOpen),
-    item('/admin/products', 'Catalog', ShoppingBag),
-    item('/admin/product-orders', 'Product orders', Truck),
-    item('/admin/shop-reports', 'Shop reports', ChartColumn),
+    group('ecommerce', 'Ecommerce', Store, [
+      item('/admin/products', 'Catalog', ShoppingBag),
+      item('/admin/product-orders', 'Product sales', Truck),
+      item('/admin/shop-reports', 'Shop reports', ChartColumn),
+    ]),
     item('/admin/leads', 'Leads', Inbox),
     item('/admin/users', 'Users', Users),
     item('/admin/orders', 'Orders', Receipt),
@@ -148,6 +158,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
 
   useEffect(() => setOpen(false), [location.pathname]);
 
@@ -180,6 +191,46 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     navigate('/');
   };
 
+  const renderLink = (entry: NavItem, compact: boolean, nested = false) => (
+    <NavLink
+      key={entry.to}
+      to={entry.to}
+      end={entry.end}
+      title={compact ? entry.label : undefined}
+      className={({ isActive }) => clsx(navClass(isActive, compact), nested && !compact && 'ml-4 py-2')}
+    >
+      {entry.icon}
+      <span className={clsx('truncate', compact && 'sr-only')}>{entry.label}</span>
+    </NavLink>
+  );
+
+  const renderEntry = (entry: NavItem, compact: boolean) => {
+    if (!entry.children) return renderLink(entry, compact);
+    const kids = entry.children.filter((child) => panel !== 'admin' || adminAccess(user, child.to) !== 'none');
+    if (kids.length === 0) return null;
+    // The icon-only sidebar has no room for a heading, so the items sit in a row of icons.
+    if (compact) return kids.map((child) => renderLink(child, true));
+    const hasActive = kids.some((child) => location.pathname.startsWith(child.to));
+    const isOpen = hasActive || !closedGroups.includes(entry.to);
+    return (
+      <div key={entry.to}>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() =>
+            setClosedGroups((list) => (list.includes(entry.to) ? list.filter((key) => key !== entry.to) : [...list, entry.to]))
+          }
+          className={clsx(navClass(false, false), 'w-full')}
+        >
+          {entry.icon}
+          <span className="flex-1 truncate text-left">{entry.label}</span>
+          <ChevronDown className={clsx('h-4 w-4 transition-transform', isOpen && 'rotate-180')} aria-hidden="true" />
+        </button>
+        {isOpen && <div className="mt-1 space-y-1">{kids.map((child) => renderLink(child, false, true))}</div>}
+      </div>
+    );
+  };
+
   const renderSidebar = (compact: boolean) => (
     <div className="flex h-full flex-col bg-white dark:bg-slate-950">
       <div
@@ -201,20 +252,9 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label={PANEL_LABELS[panel]}>
         <div className="space-y-1">
           {NAVIGATION[panel]
-            .filter((entry) => panel !== 'admin' || adminAccess(user, entry.to) !== 'none')
+            .filter((entry) => entry.children || panel !== 'admin' || adminAccess(user, entry.to) !== 'none')
             .filter((entry) => panel !== 'affiliate' || user.hasPackage !== false || user.isSuperAdmin || PRODUCT_ONLY.has(entry.to))
-            .map((entry) => (
-            <NavLink
-              key={entry.to}
-              to={entry.to}
-              end={entry.end}
-              title={compact ? entry.label : undefined}
-              className={({ isActive }) => navClass(isActive, compact)}
-            >
-              {entry.icon}
-              <span className={clsx('truncate', compact && 'sr-only')}>{entry.label}</span>
-            </NavLink>
-          ))}
+            .map((entry) => renderEntry(entry, compact))}
         </div>
         {switches.length > 0 && (
           <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
