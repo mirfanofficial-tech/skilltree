@@ -43,32 +43,40 @@ function FlipCard({ member }: { member: TeamMember }) {
         animate={{ rotateY: flipped ? 180 : 0 }}
         transition={{ duration: reduced ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className={`${face} border-ink-200/70 bg-white dark:border-ink-800 dark:bg-ink-900`}>
-          {member.photo ? (
+        {member.photo ? (
+          // With a picture the whole front is the photo; the name sits on a dark fade at the bottom.
+          <div className={`${face} relative overflow-hidden border-ink-200/70 bg-ink-100 !p-0 dark:border-ink-800 dark:bg-ink-900`}>
             <img
               src={member.photo}
               alt={member.name}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
-              className="h-24 w-24 rounded-[1.75rem] object-cover shadow-inner"
+              className="absolute inset-0 h-full w-full object-cover"
             />
-          ) : (
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-950/90 via-ink-950/60 to-transparent px-5 pb-5 pt-16 text-left">
+              <h3 className="font-display text-lg font-semibold tracking-tight text-white">{member.name}</h3>
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-200">{member.role}</p>
+            </div>
+            <RotateCw className="absolute right-4 top-4 h-4 w-4 rounded-full bg-ink-950/50 p-0.5 text-white" aria-hidden="true" />
+          </div>
+        ) : (
+          <div className={`${face} border-ink-200/70 bg-white dark:border-ink-800 dark:bg-ink-900`}>
             <span
               className={`flex h-24 w-24 items-center justify-center rounded-[1.75rem] bg-gradient-to-br font-display text-2xl font-bold text-white shadow-inner ${gradientFor(member.name)}`}
               aria-hidden="true"
             >
               {initials(member.name)}
             </span>
-          )}
-          <h3 className="mt-6 font-display text-lg font-semibold tracking-tight text-ink-950 dark:text-white">
-            {member.name}
-          </h3>
-          <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">
-            {member.role}
-          </p>
-          <RotateCw className="mt-6 h-4 w-4 text-ink-400" aria-hidden="true" />
-        </div>
+            <h3 className="mt-6 font-display text-lg font-semibold tracking-tight text-ink-950 dark:text-white">
+              {member.name}
+            </h3>
+            <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-300">
+              {member.role}
+            </p>
+            <RotateCw className="mt-6 h-4 w-4 text-ink-400" aria-hidden="true" />
+          </div>
+        )}
         <div className={`${face} border-ink-800 bg-ink-950 text-white [transform:rotateY(180deg)]`}>
           <p className="font-display text-base font-semibold">{member.name}</p>
           <p className="mt-3 text-sm leading-relaxed text-ink-200">{member.bio}</p>
