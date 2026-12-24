@@ -253,8 +253,8 @@ export default function AdminProductsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Administration"
-        title="Products"
-        description="The catalog shown in the shop, with the commission affiliates earn. Inactive products are hidden."
+        title="Catalog"
+        description="Products, categories and reviews shown in the shop. Inactive products are hidden."
         actions={
           <Button size="sm" onClick={() => open(null)}>
             <Plus className="h-4 w-4" /> New product

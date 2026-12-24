@@ -85,7 +85,7 @@ class ProductOrder(UUIDMixin, TimestampMixin, Base):
 
 
 class ProductReview(UUIDMixin, TimestampMixin, Base):
-    """A buyer's rating of a product from one delivered order."""
+    """A rating of a product: from a buyer's delivered order, or written by the admin."""
 
     __tablename__ = "product_reviews"
     __table_args__ = (UniqueConstraint("order_id", "product_id", name="uq_product_review_order_product"),)
@@ -93,8 +93,9 @@ class ProductReview(UUIDMixin, TimestampMixin, Base):
     product_id: Mapped[UUID] = mapped_column(
         ForeignKey("products.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    order_id: Mapped[UUID] = mapped_column(
-        ForeignKey("product_orders.id", ondelete="CASCADE"), index=True, nullable=False
+    # Empty for a review the admin wrote by hand.
+    order_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("product_orders.id", ondelete="CASCADE"), index=True, nullable=True
     )
     # First name only; the full name and phone never appear in public.
     reviewer: Mapped[str] = mapped_column(String(60), nullable=False)

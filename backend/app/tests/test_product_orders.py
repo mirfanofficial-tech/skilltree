@@ -262,3 +262,35 @@ async def test_delivery_charge_comes_from_settings_once_per_order(client, db_ses
     placed = await client.post(f"{BASE}/shop-orders", json=cart((wallet, 1), (belt, 1)))
     assert placed.status_code == 201, placed.text
     assert placed.json()["deliveryFee"] == 350 and placed.json()["total"] == 2150
+
+
+async def test_admin_writes_edits_and_removes_a_review_without_an_order(client, db_session):
+    wallet = await make_product(db_session, name="Wallet", slug="wallet")
+    admin = await admin_headers(db_session)
+    body = {"productId": str(wallet.id), "reviewer": "Sana", "rating": 5, "comment": "Great", "createdAt": "2026-03-02T12:00:00Z"}
+
+    assert (await client.post(f"{BASE}/admin/product-reviews", json=body)).status_code == 401
+    assert (await client.post(f"{BASE}/admin/product-reviews", json={**body, "rating": 9}, headers=admin)).status_code == 422
+    assert (await client.post(f"{BASE}/admin/product-reviews", json={**body, "productId": str(uuid4())}, headers=admin)).status_code == 404
+
+    made = await client.post(f"{BASE}/admin/product-reviews", json=body, headers=admin)
+    assert made.status_code == 201
+    review = made.json()
+    assert (review["orderNumber"], review["productName"], review["createdAt"][:10]) == ("", "Wallet", "2026-03-02")
+
+    # Same product, same name twice is fine: no order ties them together.
+    assert (await client.post(f"{BASE}/admin/product-reviews", json=body, headers=admin)).status_code == 201
+
+    listed = (await client.get(f"{BASE}/products")).json()[0]
+    assert (listed["rating"], listed["reviewCount"]) == (5, 2)
+
+    edited = await client.put(f"{BASE}/admin/product-reviews/{review['id']}", json={**body, "rating": 3, "isHidden": True}, headers=admin)
+    assert edited.status_code == 200 and edited.json()["rating"] == 3
+    assert [r["rating"] for r in (await client.get(f"{BASE}/products/wallet/reviews")).json()] == [5]
+    assert (await client.put(f"{BASE}/admin/product-reviews/{uuid4()}", json=body, headers=admin)).status_code == 404
+
+    page = (await client.get(f"{BASE}/admin/product-reviews", headers=admin)).json()
+    assert page["total"] == 2 and {item["orderNumber"] for item in page["items"]} == {""}
+
+    assert (await client.delete(f"{BASE}/admin/product-reviews/{review['id']}", headers=admin)).status_code == 200
+    assert (await client.get(f"{BASE}/admin/product-reviews", headers=admin)).json()["total"] == 1

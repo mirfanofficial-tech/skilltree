@@ -2,6 +2,7 @@ import type {
   AdminProduct,
   AdminProductReview,
   AdminProductReviewPage,
+  AdminReviewInput,
   Product,
   ProductCategory,
   ProductImage,
@@ -16,6 +17,9 @@ export const productService = {
   bySlug: (slug: string) => api.get<Product>(`/products/${encodeURIComponent(slug)}`),
   reviews: (slug: string) => api.get<ProductReview[]>(`/products/${encodeURIComponent(slug)}/reviews`),
   adminReviews: (page: number) => api.get<AdminProductReviewPage>('/admin/product-reviews', { page, pageSize: 20 }),
+  createReview: (input: AdminReviewInput) => api.post<AdminProductReview>('/admin/product-reviews', input),
+  updateReview: (id: string, input: AdminReviewInput) =>
+    api.put<AdminProductReview>(`/admin/product-reviews/${id}`, input),
   hideReview: (id: string, hidden: boolean) =>
     api.post<Pick<AdminProductReview, 'id' | 'isHidden'>>(`/admin/product-reviews/${id}/hide`, { hidden }),
   removeReview: (id: string) => api.delete<{ deleted: boolean }>(`/admin/product-reviews/${id}`),

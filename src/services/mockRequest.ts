@@ -616,10 +616,44 @@ export async function mockRequest<T>(
     if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
     const index = db.productReviews.findIndex((item) => item.id === reviewDesk[1]);
     if (index < 0) fail('Review not found.', 404);
+    if (method === 'PUT') {
+      const product = db.products.find((item) => item.id === body?.productId);
+      if (!product) fail('Product not found.', 404);
+      Object.assign(db.productReviews[index], {
+        productId: product.id,
+        productName: product.name,
+        reviewer: String(body?.reviewer ?? ''),
+        rating: Number(body?.rating),
+        comment: String(body?.comment ?? ''),
+        isHidden: Boolean(body?.isHidden),
+        createdAt: body?.createdAt ? String(body.createdAt) : db.productReviews[index].createdAt,
+      });
+      saveDb(db);
+      return clone(db.productReviews[index]) as T;
+    }
     if (method === 'DELETE') db.productReviews.splice(index, 1);
     else db.productReviews[index].isHidden = Boolean(body?.hidden);
     saveDb(db);
     return (method === 'DELETE' ? { deleted: true } : { id: reviewDesk[1], isHidden: db.productReviews[index].isHidden }) as T;
+  }
+  if (path === '/admin/product-reviews' && method === 'POST') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    const product = db.products.find((item) => item.id === body?.productId);
+    if (!product) fail('Product not found.', 404);
+    const review = {
+      id: `rv_${Date.now()}`,
+      productId: product.id,
+      productName: product.name,
+      orderNumber: '',
+      reviewer: String(body?.reviewer ?? ''),
+      rating: Number(body?.rating),
+      comment: String(body?.comment ?? ''),
+      isHidden: Boolean(body?.isHidden),
+      createdAt: body?.createdAt ? String(body.createdAt) : new Date().toISOString(),
+    };
+    db.productReviews.unshift(review);
+    saveDb(db);
+    return clone(review) as T;
   }
   if (path === '/affiliate/shop' && method === 'GET') {
     const code = db.affiliates.find((item) => item.userId === currentUser(db).id)?.code;

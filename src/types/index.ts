@@ -532,8 +532,20 @@ export interface ProductReview {
 
 export interface AdminProductReview extends ProductReview {
   isHidden: boolean;
+  productId: string;
   productName: string;
+  /** Empty when the admin wrote the review by hand. */
   orderNumber: string;
+}
+
+export interface AdminReviewInput {
+  productId: string;
+  reviewer: string;
+  rating: number;
+  comment: string;
+  isHidden: boolean;
+  /** ISO date; leave out to use now. */
+  createdAt?: string;
 }
 
 export interface AdminProductReviewPage {

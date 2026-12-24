@@ -6,6 +6,7 @@ Served under ``/compat`` with the camelCase shapes the React app expects.
 """
 
 import re
+from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -45,6 +46,19 @@ class HideIn(BaseModel):
     hidden: bool
 
 
+class AdminReviewIn(BaseModel):
+    """A review the admin writes or corrects by hand; no order is needed."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    productId: UUID
+    reviewer: Annotated[str, _text(60, 1)]
+    rating: int = Field(ge=1, le=5)
+    comment: Annotated[str, _text(1000)] = ""
+    isHidden: bool = False
+    createdAt: datetime | None = None
+
+
 def _public(row: ProductReview) -> dict[str, Any]:
     return {
         "id": str(row.id),
@@ -53,6 +67,10 @@ def _public(row: ProductReview) -> dict[str, Any]:
         "comment": row.comment,
         "createdAt": row.created_at.isoformat(),
     }
+
+
+def _admin(row: ProductReview) -> dict[str, Any]:
+    return {**_public(row), "isHidden": row.is_hidden, "productId": str(row.product_id)}
 
 
 @router.get("/products/{slug}/reviews")
@@ -116,20 +134,70 @@ async def admin_reviews(
     query = (
         select(ProductReview, Product.name, ProductOrder.number)
         .join(Product, Product.id == ProductReview.product_id)
-        .join(ProductOrder, ProductOrder.id == ProductReview.order_id)
+        .outerjoin(ProductOrder, ProductOrder.id == ProductReview.order_id)
         .order_by(ProductReview.created_at.desc())
     )
     total = await db.scalar(select(func.count(ProductReview.id))) or 0
     rows = (await db.execute(query.offset((page - 1) * pageSize).limit(pageSize))).all()
     return {
         "items": [
-            {**_public(row), "isHidden": row.is_hidden, "productName": name, "orderNumber": number}
+            {**_admin(row), "productName": name, "orderNumber": number or ""}
             for row, name, number in rows
         ],
         "total": total,
         "page": page,
         "pageSize": pageSize,
     }
+
+
+async def _product_name(db: AsyncSession, product_id: UUID) -> str:
+    name = await db.scalar(select(Product.name).where(Product.id == product_id))
+    if name is None:
+        raise NotFoundError("Product not found.")
+    return name
+
+
+@router.post("/admin/product-reviews", status_code=status.HTTP_201_CREATED)
+async def create_review(body: AdminReviewIn, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    name = await _product_name(db, body.productId)
+    row = ProductReview(
+        product_id=body.productId,
+        order_id=None,
+        reviewer=body.reviewer,
+        rating=body.rating,
+        comment=body.comment,
+        is_hidden=body.isHidden,
+    )
+    if body.createdAt is not None:
+        row.created_at = body.createdAt
+    db.add(row)
+    await db.flush()
+    await audit_service.record(db, admin.id, "product_reviews.created", "ProductReview", row.id)
+    await db.commit()
+    await db.refresh(row)
+    return {**_admin(row), "productName": name, "orderNumber": ""}
+
+
+@router.put("/admin/product-reviews/{review_id}")
+async def update_review(
+    review_id: str, body: AdminReviewIn, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)
+):
+    row = await _find(db, review_id)
+    name = await _product_name(db, body.productId)
+    if row.order_id is not None and body.productId != row.product_id:
+        raise ConflictError("A buyer's review stays on the product they bought.")
+    row.product_id = body.productId
+    row.reviewer = body.reviewer
+    row.rating = body.rating
+    row.comment = body.comment
+    row.is_hidden = body.isHidden
+    if body.createdAt is not None:
+        row.created_at = body.createdAt
+    await audit_service.record(db, admin.id, "product_reviews.updated", "ProductReview", row.id)
+    await db.commit()
+    await db.refresh(row)
+    number = await db.scalar(select(ProductOrder.number).where(ProductOrder.id == row.order_id)) if row.order_id else ""
+    return {**_admin(row), "productName": name, "orderNumber": number or ""}
 
 
 async def _find(db: AsyncSession, review_id: str) -> ProductReview:
