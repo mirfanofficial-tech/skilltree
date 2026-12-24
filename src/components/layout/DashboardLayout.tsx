@@ -125,9 +125,9 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
     item('/admin/leads', 'Leads', Inbox),
     item('/admin/users', 'Users', Users),
     item('/admin/orders', 'Orders', Receipt),
-    item('/admin/discounts', 'Discount codes', Tag),
     group('affiliate', 'Affiliate', BadgeDollarSign, [
       item('/admin/affiliates', 'Affiliates', Users),
+      item('/admin/discounts', 'Discount codes', Tag),
       item('/admin/ranks', 'Ranks', Award),
       item('/admin/payouts', 'Payouts', ClipboardList),
       item('/admin/kyc', 'KYC requests', IdCard),
