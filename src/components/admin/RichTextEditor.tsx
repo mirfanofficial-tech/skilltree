@@ -1,4 +1,4 @@
-/** A small formatting editor for course and package descriptions. */
+/** A small formatting editor for package, course and product descriptions. */
 import { useEffect } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';

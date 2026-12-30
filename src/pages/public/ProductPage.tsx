@@ -12,10 +12,12 @@ import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState, PageLoading } from '@/components/ui/States';
 import { ProductReviews } from '@/components/shop/ProductReviews';
+import { RichText } from '@/components/ui/RichText';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { useCurrency } from '@/hooks/useCurrency';
 import { productService } from '@/services/productService';
 import { formatCurrency } from '@/utils/format';
+import { plainText } from '@/utils/richText';
 import { getVideoThumbnail } from '@/utils/video';
 
 export default function ProductPage() {
@@ -56,7 +58,7 @@ export default function ProductPage() {
     <div className="container-page py-10 sm:py-14">
       <Seo
         title={`${product.name} | SkillsTree`}
-        description={product.description}
+        description={plainText(product.description)}
         path={`/shop/${product.slug}`}
         image={product.images[0]?.url}
         type="product"
@@ -64,7 +66,7 @@ export default function ProductPage() {
           '@context': 'https://schema.org',
           '@type': 'Product',
           name: product.name,
-          description: product.description,
+          description: plainText(product.description),
           ...(product.images.length ? { image: product.images.map((item) => item.url) } : {}),
           ...(product.reviewCount
             ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: product.rating, reviewCount: product.reviewCount } }
@@ -181,7 +183,7 @@ export default function ProductPage() {
           </div>
 
           {product.description && (
-            <p className="mt-6 whitespace-pre-line text-sm leading-relaxed text-ink-600 dark:text-ink-300">{product.description}</p>
+            <RichText html={product.description} className="mt-6 text-sm text-ink-600 dark:text-ink-300" />
           )}
 
           {product.returnPolicy && (

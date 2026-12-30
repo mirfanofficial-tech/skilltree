@@ -138,3 +138,16 @@ async def test_photos_and_videos_can_be_links(client, db_session):
     ):
         assert (await client.post(f"{BASE}/admin/products", json=bad, headers=admin)).status_code == 422
     assert (await client.delete(f"{BASE}/admin/products/{made.json()['id']}", headers=admin)).status_code == 200
+
+
+async def test_product_description_keeps_formatting_but_drops_scripts(client, db_session):
+    admin = await admin_headers(db_session)
+    text = '<p>Soft <strong>leather</strong></p><ul><li>Slim</li></ul><script>alert(1)</script><a href="javascript:alert(1)">x</a>'
+    made = await client.post(f"{BASE}/admin/products", json=product(description=text), headers=admin)
+    assert made.status_code == 201
+    saved = made.json()["description"]
+    assert "<strong>leather</strong>" in saved and "<li>Slim</li>" in saved
+    assert "script" not in saved and "javascript:" not in saved
+
+    long = "<p>" + "word " * 3000 + "</p>"  # longer than the old 5000-character limit
+    assert (await client.post(f"{BASE}/admin/products", json=product(description=long), headers=admin)).status_code == 201

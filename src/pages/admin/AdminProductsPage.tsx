@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { MediaEditor } from '@/components/shop/MediaEditor';
 import { ProductCategories } from '@/components/shop/ProductCategories';
 import { ProductReviewsDesk } from '@/components/shop/ProductReviewsDesk';
@@ -420,7 +421,7 @@ export default function AdminProductsPage() {
             />
 
             <FormField label="Description" htmlFor="product-description">
-              <Textarea id="product-description" rows={4} maxLength={5000} value={draft.description} onChange={(e) => set('description', e.target.value)} />
+              <RichTextEditor id="product-description" value={draft.description} onChange={(html) => set('description', html)} placeholder="Product description" />
             </FormField>
             <FormField label="Return policy" htmlFor="product-returns" hint="Shown to customers before they order.">
               <Textarea id="product-returns" rows={2} maxLength={2000} value={draft.returnPolicy} onChange={(e) => set('returnPolicy', e.target.value)} />

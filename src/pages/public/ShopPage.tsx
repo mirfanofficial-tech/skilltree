@@ -11,6 +11,7 @@ import { CardSkeleton, EmptyState, ErrorState } from '@/components/ui/States';
 import { useCurrency } from '@/hooks/useCurrency';
 import { errorMessage } from '@/services/errors';
 import { productService } from '@/services/productService';
+import { plainText } from '@/utils/richText';
 import { NO_FILTERS, activeFilters, matchesFilters, type ShopFilters } from '@/utils/shopFilters';
 
 const SORTS = {
@@ -33,7 +34,7 @@ export default function ShopPage() {
   const products = useMemo(() => query.data ?? [], [query.data]);
   const words = search.trim().toLowerCase();
   const searched = useMemo(
-    () => products.filter((item) => !words || `${item.name} ${item.category} ${item.description}`.toLowerCase().includes(words)),
+    () => products.filter((item) => !words || `${item.name} ${item.category} ${plainText(item.description)}`.toLowerCase().includes(words)),
     [products, words],
   );
 

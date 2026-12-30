@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_admin
 from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.core.richtext import clean_html
 from app.db.session import get_db
 from app.models.product import Product, ProductCategory
 from app.models.product_order import ProductOrder, ProductOrderItem, ProductReview
@@ -55,7 +56,7 @@ class ProductIn(BaseModel):
 
     name: Annotated[str, _text(180, 2)]
     categoryId: UUID | None = None
-    description: Annotated[str, _text(5000)] = ""
+    description: Annotated[str, _text(20000)] = ""
     returnPolicy: Annotated[str, _text(2000)] = ""
     price: Annotated[Decimal, Field(gt=0, le=10_000_000, decimal_places=2)]
     deliveryFee: Money = Decimal("0")
@@ -202,7 +203,7 @@ async def _apply(db: AsyncSession, row: Product, body: ProductIn) -> None:
         raise ValidationError("That category no longer exists. Choose another.")
     row.name = body.name
     row.category_id = body.categoryId
-    row.description = body.description
+    row.description = clean_html(body.description)
     row.return_policy = body.returnPolicy
     row.price = body.price
     row.delivery_fee = body.deliveryFee
