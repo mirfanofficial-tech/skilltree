@@ -38,6 +38,8 @@ const ContactPage = lazy(() => import('@/pages/public/ContactPage'));
 const TermsPage = lazy(() => import('@/pages/public/TermsPage'));
 const PrivacyPage = lazy(() => import('@/pages/public/PrivacyPage'));
 const RefundPolicyPage = lazy(() => import('@/pages/public/RefundPolicyPage'));
+const ShopReturnPolicyPage = lazy(() => import('@/pages/public/ShopReturnPolicyPage'));
+const AdminReturnPolicyPage = lazy(() => import('@/pages/admin/AdminReturnPolicyPage'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
@@ -161,6 +163,7 @@ function AppRoutes() {
           <Route path="terms" element={<TermsPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
           <Route path="refund-policy" element={<RefundPolicyPage />} />
+          <Route path="return-policy" element={<ShopReturnPolicyPage />} />
           <Route path="forbidden" element={<ForbiddenPage />} />
 
           <Route
@@ -301,6 +304,7 @@ function AppRoutes() {
           <Route path="products" element={<AdminProductsPage />} />
           <Route path="product-orders" element={<AdminProductOrdersPage />} />
           <Route path="product-reviews" element={<AdminProductReviewsPage />} />
+          <Route path="return-policy" element={<AdminReturnPolicyPage />} />
           <Route path="leads" element={<AdminLeadsPage />} />
           <Route path="shop-reports" element={<AdminShopReportsPage />} />
           <Route path="users" element={<AdminUsersPage />} />

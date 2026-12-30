@@ -61,6 +61,7 @@ function loadDb(): MockDatabase {
         parsed.products ??= [];
         parsed.shopOrders ??= [];
         parsed.productReviews ??= [];
+        parsed.shopReturnPolicy ??= { html: '', updatedAt: null };
         parsed.leads ??= [];
         parsed.kyc ??= defaults.kyc;
         parsed.adminRoles ??= defaults.adminRoles;
@@ -607,6 +608,16 @@ export async function mockRequest<T>(
     const product = db.products.find((item) => item.slug === productReviews[1]);
     if (!product) fail('Product not found.', 404);
     return clone(db.productReviews.filter((item) => item.productId === product.id && !item.isHidden)) as T;
+  }
+  if (path === '/shop-return-policy' && method === 'GET') return clone(db.shopReturnPolicy) as T;
+  if (path === '/admin/shop-return-policy') {
+    if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);
+    if (method === 'PUT') {
+      const html = String(body?.html ?? '');
+      db.shopReturnPolicy = { html, updatedAt: html ? new Date().toISOString() : null };
+      saveDb(db);
+    }
+    return clone(db.shopReturnPolicy) as T;
   }
   if (path === '/admin/product-reviews' && method === 'GET') {
     if (!currentUser(db).roles.includes('admin')) fail('Admin access required.', 403);

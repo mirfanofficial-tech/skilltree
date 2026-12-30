@@ -2,31 +2,27 @@ import { useState } from 'react';
 import { Seo } from '@/components/Seo';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import clsx from 'clsx';
-import { ArrowLeft, Check, Film, Play, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, Check, ShoppingCart } from 'lucide-react';
 import { useAddToCart } from '@/components/shop/AddToCart';
-import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { QuantityStepper } from '@/components/shop/QuantityStepper';
 import { StarRating } from '@/components/shop/StarRating';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState, PageLoading } from '@/components/ui/States';
 import { ProductCard } from '@/components/shop/ProductCard';
+import { ProductGallery } from '@/components/shop/ProductGallery';
 import { ProductReviews } from '@/components/shop/ProductReviews';
 import { Tabs } from '@/components/ui/Tabs';
 import { RichText } from '@/components/ui/RichText';
-import { VideoPlayer } from '@/components/VideoPlayer';
 import { useCurrency } from '@/hooks/useCurrency';
 import { productService } from '@/services/productService';
 import { formatCurrency } from '@/utils/format';
 import { plainText } from '@/utils/richText';
-import { getVideoThumbnail } from '@/utils/video';
 
 export default function ProductPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const currency = useCurrency();
   const navigate = useNavigate();
-  const [selected, setSelected] = useState(0);
   const [tab, setTab] = useState<'details' | 'returns' | 'reviews' | null>(null);
   const query = useQuery({ queryKey: ['products', slug], queryFn: () => productService.bySlug(slug) });
   const buying = useAddToCart(query.data ?? { id: '', name: '', stock: 0 });
@@ -51,12 +47,6 @@ export default function ProductPage() {
     );
   }
 
-  // Photos first, then videos, in one row of thumbnails.
-  const media = [
-    ...product.images.map((item) => ({ ...item, video: false })),
-    ...product.videos.map((item) => ({ ...item, video: true })),
-  ];
-  const current = media[selected] ?? media[0];
   const summary = plainText(product.description);
   const tabs = [
     ...(product.description ? [{ id: 'details' as const, label: 'Description' }] : []),
@@ -103,46 +93,7 @@ export default function ProductPage() {
       </Link>
 
       <div className="mt-5 grid gap-8 lg:grid-cols-2">
-        <div>
-          {current?.video ? (
-            <VideoPlayer url={current.url} title={`${product.name} video`} className="overflow-hidden rounded-3xl" />
-          ) : (
-            <ProductPhoto url={current?.url} alt={product.name} className="aspect-square w-full rounded-3xl" />
-          )}
-          {media.length > 1 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {media.map((item, index) => {
-                const picture = item.video ? getVideoThumbnail(item.url) : item.url;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setSelected(index)}
-                    aria-label={item.video ? `Play video ${index - product.images.length + 1}` : `Show photo ${index + 1}`}
-                    aria-pressed={current?.key === item.key}
-                    className={clsx(
-                      'relative overflow-hidden rounded-xl border-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600',
-                      current?.key === item.key ? 'border-brand-600' : 'border-transparent',
-                    )}
-                  >
-                    {item.video && !picture ? (
-                      <span className="flex h-16 w-16 items-center justify-center bg-ink-900 text-white">
-                        <Film className="h-6 w-6" aria-hidden="true" />
-                      </span>
-                    ) : (
-                      <ProductPhoto url={picture ?? undefined} alt="" className="h-16 w-16" />
-                    )}
-                    {item.video && picture && (
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
-                        <Play className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <ProductGallery name={product.name} images={product.images} videos={product.videos} />
 
         <div>
           {product.category && <Badge variant="brand">{product.category}</Badge>}
@@ -215,7 +166,14 @@ export default function ProductPage() {
         <Tabs tabs={tabs} value={openTab} onChange={setTab} />
         <div className="mt-6">
           {openTab === 'details' && <RichText html={product.description} className="max-w-3xl text-ink-600 dark:text-ink-300" />}
-          {openTab === 'returns' && <RichText html={product.returnPolicy} className="max-w-3xl text-ink-600 dark:text-ink-300" />}
+          {openTab === 'returns' && (
+            <div className="max-w-3xl">
+              <RichText html={product.returnPolicy} className="text-ink-600 dark:text-ink-300" />
+              <p className="mt-4 text-sm text-ink-500">
+                See also our <Link to="/return-policy" className="font-medium text-brand-700 underline">shop return policy</Link>.
+              </p>
+            </div>
+          )}
           {openTab === 'reviews' && <ProductReviews slug={product.slug} rating={product.rating} count={product.reviewCount} />}
         </div>
       </section>

@@ -28,6 +28,7 @@ const PAGE_SECTIONS: Record<string, string> = {
   products: 'products',
   'product-orders': 'product_orders',
   'product-reviews': 'products',
+  'return-policy': 'products',
   'shop-reports': 'overview',
   users: 'users',
   orders: 'orders',

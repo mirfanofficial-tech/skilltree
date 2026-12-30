@@ -34,6 +34,7 @@ const groups = [
       { to: '/terms', label: 'Terms of service' },
       { to: '/privacy', label: 'Privacy policy' },
       { to: '/refund-policy', label: 'Refund policy' },
+      { to: '/return-policy', label: 'Shop return policy' },
     ],
   },
 ];

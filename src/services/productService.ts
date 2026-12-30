@@ -8,6 +8,7 @@ import type {
   ProductImage,
   ProductInput,
   ProductReview,
+  ShopReturnPolicy,
 } from '@/types';
 import { api } from './apiClient';
 
@@ -23,6 +24,9 @@ export const productService = {
   hideReview: (id: string, hidden: boolean) =>
     api.post<Pick<AdminProductReview, 'id' | 'isHidden'>>(`/admin/product-reviews/${id}/hide`, { hidden }),
   removeReview: (id: string) => api.delete<{ deleted: boolean }>(`/admin/product-reviews/${id}`),
+  shopReturnPolicy: () => api.get<ShopReturnPolicy>('/shop-return-policy'),
+  adminShopReturnPolicy: () => api.get<ShopReturnPolicy>('/admin/shop-return-policy'),
+  saveShopReturnPolicy: (html: string) => api.put<ShopReturnPolicy>('/admin/shop-return-policy', { html }),
   adminList: () => api.get<AdminProduct[]>('/admin/products'),
   create: (input: ProductInput) => api.post<AdminProduct>('/admin/products', input),
   update: (id: string, input: ProductInput) => api.put<AdminProduct>(`/admin/products/${id}`, input),

@@ -532,6 +532,12 @@ export interface ProductReview {
   createdAt: string;
 }
 
+/** The shop-wide return policy page; empty until the admin writes it. */
+export interface ShopReturnPolicy {
+  html: string;
+  updatedAt: string | null;
+}
+
 export interface AdminProductReview extends ProductReview {
   isHidden: boolean;
   productId: string;

@@ -27,8 +27,9 @@ from app.core.richtext import clean_html
 from app.db.session import get_db
 from app.models.product import Product, ProductCategory
 from app.models.product_order import ProductOrder, ProductOrderItem, ProductReview
+from app.models.setting import Setting
 from app.models.user import User
-from app.services import audit_service
+from app.services import audit_service, setting_service
 from app.services.rank_service import COUNTED_PRODUCT_STATUSES
 
 router = APIRouter(prefix="/compat", tags=["frontend-compat"])
@@ -394,3 +395,38 @@ async def delete_category(
     await audit_service.record(db, admin.id, "product_categories.deleted", "ProductCategory", row.id)
     await db.commit()
     return {"deleted": True}
+
+
+# ---------- Shop return policy: one page for the whole shop, written in the admin editor ----------
+
+RETURN_POLICY_KEY = "shop_return_policy"
+
+
+class ReturnPolicyIn(BaseModel):
+    html: Annotated[str, _text(50000)] = ""
+
+
+async def _return_policy(db: AsyncSession) -> dict[str, Any]:
+    row = await db.scalar(select(Setting).where(Setting.key == RETURN_POLICY_KEY))
+    html = row.value.get("html", "") if row is not None and isinstance(row.value, dict) else ""
+    return {"html": html, "updatedAt": row.updated_at.isoformat() if row is not None and html else None}
+
+
+@router.get("/shop-return-policy")
+async def public_return_policy(db: AsyncSession = Depends(get_db)):
+    return await _return_policy(db)
+
+
+@router.get("/admin/shop-return-policy")
+async def admin_return_policy(admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    return await _return_policy(db)
+
+
+@router.put("/admin/shop-return-policy")
+async def save_return_policy(
+    body: ReturnPolicyIn, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)
+):
+    row = await setting_service.set_value(db, RETURN_POLICY_KEY, {"html": clean_html(body.html)})
+    await audit_service.record(db, admin.id, "shop_return_policy.updated", "Setting", row.id)
+    await db.commit()
+    return await _return_policy(db)

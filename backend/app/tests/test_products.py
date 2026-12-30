@@ -156,3 +156,21 @@ async def test_product_description_keeps_formatting_but_drops_scripts(client, db
 
     long = "<p>" + "word " * 3000 + "</p>"  # longer than the old 5000-character limit
     assert (await client.post(f"{BASE}/admin/products", json=product(description=long), headers=admin)).status_code == 201
+
+
+async def test_shop_return_policy_is_written_by_admins_and_read_by_everyone(client, db_session):
+    admin = await admin_headers(db_session)
+    empty = (await client.get(f"{BASE}/shop-return-policy")).json()
+    assert empty == {"html": "", "updatedAt": None}
+
+    student = auth_headers(await create_user(db_session, email="shopper@example.com"))
+    body = {"html": "<h2>Returns</h2><p>Within <strong>7 days</strong>.</p><script>x</script>"}
+    assert (await client.put(f"{BASE}/admin/shop-return-policy", json=body)).status_code == 401
+    assert (await client.put(f"{BASE}/admin/shop-return-policy", json=body, headers=student)).status_code == 403
+    saved = await client.put(f"{BASE}/admin/shop-return-policy", json=body, headers=admin)
+    assert saved.status_code == 200 and saved.json()["updatedAt"]
+
+    shown = (await client.get(f"{BASE}/shop-return-policy")).json()["html"]
+    assert "<strong>7 days</strong>" in shown and "<h2>Returns</h2>" in shown and "script" not in shown
+    assert (await client.get(f"{BASE}/admin/shop-return-policy", headers=admin)).json()["html"] == shown
+    assert (await client.get(f"{BASE}/admin/shop-return-policy", headers=student)).status_code == 403

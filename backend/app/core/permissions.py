@@ -60,6 +60,7 @@ PATH_SECTIONS: dict[str, str] = {
     "product-images": "products",
     "product-categories": "products",
     "product-reviews": "products",
+    "shop-return-policy": "products",
     "product-orders": "product_orders",
     "shop-reports": "overview",
     "reviews": "content",

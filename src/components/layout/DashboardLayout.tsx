@@ -35,6 +35,7 @@ import {
   Moon,
   Package,
   Receipt,
+  RotateCcw,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -121,6 +122,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
       item('/admin/products', 'Catalog', ShoppingBag),
       item('/admin/product-orders', 'Product sales', Truck),
       item('/admin/product-reviews', 'Reviews', Star),
+      item('/admin/return-policy', 'Return policy', RotateCcw),
       item('/admin/shop-reports', 'Shop reports', ChartColumn),
     ]),
     group('sales', 'Sales', Receipt, [

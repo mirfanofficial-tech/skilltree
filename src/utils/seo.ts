@@ -32,6 +32,7 @@ const PAGES: Record<string, { title: string; description: string }> = {
   '/terms': { title: `Terms of use | ${SITE_NAME}`, description: 'Plain-language terms for using SkillsTree, buying a package and joining the affiliate programme.' },
   '/privacy': { title: `Privacy policy | ${SITE_NAME}`, description: 'What information SkillsTree collects, why we use it and the choices you have.' },
   '/refund-policy': { title: `Refund policy | ${SITE_NAME}`, description: 'When and how to request a refund for a SkillsTree package purchase.' },
+  '/return-policy': { title: `Shop return policy | ${SITE_NAME}`, description: 'How returns and exchanges work for products bought from the SkillsTree shop.' },
 };
 
 /** Addresses that belong to a signed-in person or a single order, so search engines should skip them. */

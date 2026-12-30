@@ -552,6 +552,7 @@ export function seedDatabase() {
     productCategories: [] as ProductCategory[],
     shopOrders: [] as Array<ShopOrder & { receipt: string }>,
     productReviews: [] as Array<AdminProductReview & { productId: string }>,
+    shopReturnPolicy: { html: '', updatedAt: null as string | null },
     leads: [] as Lead[],
     kyc: [] as KycDetail[],
     adminRoles: [] as AdminRole[],

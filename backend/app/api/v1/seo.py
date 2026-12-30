@@ -41,6 +41,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "/terms": (f"Terms of use | {NAME}", "Plain-language terms for using SkillsTree, buying a package and joining the affiliate programme."),
     "/privacy": (f"Privacy policy | {NAME}", "What information SkillsTree collects, why we use it and the choices you have."),
     "/refund-policy": (f"Refund policy | {NAME}", "When and how to request a refund for a SkillsTree package purchase."),
+    "/return-policy": (f"Shop return policy | {NAME}", "How returns and exchanges work for products bought from the SkillsTree shop."),
 }
 
 
