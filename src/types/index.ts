@@ -527,6 +527,8 @@ export interface ProductReview {
   reviewer: string;
   rating: number;
   comment: string;
+  /** True when it comes from a delivered order; false when the shop wrote it. */
+  verified: boolean;
   createdAt: string;
 }
 

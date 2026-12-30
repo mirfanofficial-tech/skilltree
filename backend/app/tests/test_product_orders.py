@@ -239,6 +239,7 @@ async def test_buyers_review_delivered_products_and_stars_reach_the_shop(client,
     shown = (await client.get(f"{BASE}/products/wallet/reviews")).json()
     assert [item["comment"] for item in shown] == ["Nice"]
     assert "phone" not in shown[0]
+    assert shown[0]["verified"] is True
 
     review_id = shown[0]["id"]
     assert (await client.post(f"{BASE}/admin/product-reviews/{review_id}/hide", json={"hidden": True}, headers=admin)).status_code == 200
@@ -286,7 +287,8 @@ async def test_admin_writes_edits_and_removes_a_review_without_an_order(client, 
 
     edited = await client.put(f"{BASE}/admin/product-reviews/{review['id']}", json={**body, "rating": 3, "isHidden": True}, headers=admin)
     assert edited.status_code == 200 and edited.json()["rating"] == 3
-    assert [r["rating"] for r in (await client.get(f"{BASE}/products/wallet/reviews")).json()] == [5]
+    public = (await client.get(f"{BASE}/products/wallet/reviews")).json()
+    assert [r["rating"] for r in public] == [5] and public[0]["verified"] is False
     assert (await client.put(f"{BASE}/admin/product-reviews/{uuid4()}", json=body, headers=admin)).status_code == 404
 
     page = (await client.get(f"{BASE}/admin/product-reviews", headers=admin)).json()

@@ -594,6 +594,7 @@ export async function mockRequest<T>(
       reviewer: order.customerName.split(' ')[0],
       rating: Number(body?.rating),
       comment: String(body?.comment ?? ''),
+      verified: true,
       isHidden: false,
       createdAt: new Date().toISOString(),
     };
@@ -648,6 +649,7 @@ export async function mockRequest<T>(
       reviewer: String(body?.reviewer ?? ''),
       rating: Number(body?.rating),
       comment: String(body?.comment ?? ''),
+      verified: false,
       isHidden: Boolean(body?.isHidden),
       createdAt: body?.createdAt ? String(body.createdAt) : new Date().toISOString(),
     };

@@ -65,6 +65,8 @@ def _public(row: ProductReview) -> dict[str, Any]:
         "reviewer": row.reviewer,
         "rating": row.rating,
         "comment": row.comment,
+        # Only a review tied to a delivered order is from a verified buyer.
+        "verified": row.order_id is not None,
         "createdAt": row.created_at.isoformat(),
     }
 
