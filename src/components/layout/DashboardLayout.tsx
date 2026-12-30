@@ -120,6 +120,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
     group('ecommerce', 'Ecommerce', Store, [
       item('/admin/products', 'Catalog', ShoppingBag),
       item('/admin/product-orders', 'Product sales', Truck),
+      item('/admin/product-reviews', 'Reviews', Star),
       item('/admin/shop-reports', 'Shop reports', ChartColumn),
     ]),
     group('sales', 'Sales', Receipt, [
@@ -138,7 +139,7 @@ const NAVIGATION: Record<Panel, NavItem[]> = {
       item('/admin/payouts', 'Payouts', ClipboardList),
       item('/admin/kyc', 'KYC requests', IdCard),
     ]),
-    item('/admin/reviews', 'Reviews', Star),
+    item('/admin/reviews', 'Testimonials', Star),
     item('/admin/faqs', 'FAQs', HelpCircle),
     item('/admin/community', 'Community links', Share2),
     item('/admin/backups', 'Backups', DatabaseBackup),

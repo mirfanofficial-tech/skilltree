@@ -38,7 +38,7 @@ function FlipCard({ member }: { member: TeamMember }) {
       onPointerLeave={(event) => event.pointerType === 'mouse' && setFlipped(false)}
     >
       <motion.div
-        className="grid h-full min-h-[20rem] [transform-style:preserve-3d]"
+        className="grid aspect-[3/4] h-full min-h-[20rem] [transform-style:preserve-3d]"
         initial={false}
         animate={{ rotateY: flipped ? 180 : 0 }}
         transition={{ duration: reduced ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
@@ -52,7 +52,7 @@ function FlipCard({ member }: { member: TeamMember }) {
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover object-top"
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-950/90 via-ink-950/60 to-transparent px-5 pb-5 pt-16 text-left">
               <h3 className="font-display text-lg font-semibold tracking-tight text-white">{member.name}</h3>

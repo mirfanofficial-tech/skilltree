@@ -63,7 +63,7 @@ export default function CoursesPage() {
                         <CourseThumb
                           title={course.title}
                           src={course.thumbnail}
-                          className="h-[12.5rem] w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                          className="aspect-video w-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
                         />
                       </Link>
                       <CardBody className="p-6">

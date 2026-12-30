@@ -5,7 +5,6 @@ import { ExternalLink, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { MediaEditor } from '@/components/shop/MediaEditor';
 import { ProductCategories } from '@/components/shop/ProductCategories';
-import { ProductReviewsDesk } from '@/components/shop/ProductReviewsDesk';
 import { ProductPhoto } from '@/components/shop/ProductPhoto';
 import { StatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -83,7 +82,7 @@ export default function AdminProductsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState({ image: false, video: false });
   const uploading = busy.image || busy.video;
-  const [tab, setTab] = useState<'products' | 'categories' | 'reviews'>('products');
+  const [tab, setTab] = useState<'products' | 'categories'>('products');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [newCategory, setNewCategory] = useState('');
@@ -255,7 +254,7 @@ export default function AdminProductsPage() {
       <PageHeader
         eyebrow="Administration"
         title="Catalog"
-        description="Products, categories and reviews shown in the shop. Inactive products are hidden."
+        description="Products and categories shown in the shop. Inactive products are hidden."
         actions={
           <Button size="sm" onClick={() => open(null)}>
             <Plus className="h-4 w-4" /> New product
@@ -269,13 +268,10 @@ export default function AdminProductsPage() {
         tabs={[
           { id: 'products', label: 'Products', count: products.length },
           { id: 'categories', label: 'Categories', count: categories.length },
-          { id: 'reviews', label: 'Reviews' },
         ]}
       />
 
-      {tab === 'reviews' ? (
-        <ProductReviewsDesk />
-      ) : tab === 'categories' ? (
+      {tab === 'categories' ? (
         <ProductCategories />
       ) : (
         <Card>
