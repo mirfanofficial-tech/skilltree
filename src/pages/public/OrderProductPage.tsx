@@ -17,6 +17,7 @@ import { useCartItems } from '@/hooks/useCartItems';
 import { catalogService } from '@/services/catalogService';
 import { errorMessage } from '@/services/errors';
 import { shopOrderService } from '@/services/shopOrderService';
+import { RichText } from '@/components/ui/RichText';
 import { formatCurrency } from '@/utils/format';
 import { getRefCookie } from '@/utils/referral';
 import { notify } from '@/utils/toast';
@@ -291,9 +292,10 @@ export default function OrderProductPage() {
                   {items
                     .filter((item) => item.product.returnPolicy)
                     .map((item) => (
-                      <p key={item.product.id} className="whitespace-pre-line">
-                        <strong>{item.product.name}:</strong> {item.product.returnPolicy}
-                      </p>
+                      <div key={item.product.id}>
+                        <strong>{item.product.name}:</strong>
+                        <RichText html={item.product.returnPolicy} className="[&_p]:mt-1" />
+                      </div>
                     ))}
                 </div>
               )}

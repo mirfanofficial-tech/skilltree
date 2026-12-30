@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type Column } from '@/components/ui/DataTable';
-import { Checkbox, FormField, Input, Select, Textarea } from '@/components/ui/FormField';
+import { Checkbox, FormField, Input, Select } from '@/components/ui/FormField';
 import { PageHeader } from '@/components/ui/Misc';
 import { Modal } from '@/components/ui/Modal';
 import { ErrorState } from '@/components/ui/States';
@@ -424,7 +424,7 @@ export default function AdminProductsPage() {
               <RichTextEditor id="product-description" value={draft.description} onChange={(html) => set('description', html)} placeholder="Product description" />
             </FormField>
             <FormField label="Return policy" htmlFor="product-returns" hint="Shown to customers before they order.">
-              <Textarea id="product-returns" rows={2} maxLength={2000} value={draft.returnPolicy} onChange={(e) => set('returnPolicy', e.target.value)} />
+              <RichTextEditor id="product-returns" value={draft.returnPolicy} onChange={(html) => set('returnPolicy', html)} placeholder="Return policy" />
             </FormField>
             <Checkbox label="Active (visible in the shop)" checked={draft.isActive} onChange={(e) => set('isActive', e.target.checked)} />
             <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">

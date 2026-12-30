@@ -57,7 +57,7 @@ class ProductIn(BaseModel):
     name: Annotated[str, _text(180, 2)]
     categoryId: UUID | None = None
     description: Annotated[str, _text(20000)] = ""
-    returnPolicy: Annotated[str, _text(2000)] = ""
+    returnPolicy: Annotated[str, _text(10000)] = ""
     price: Annotated[Decimal, Field(gt=0, le=10_000_000, decimal_places=2)]
     deliveryFee: Money = Decimal("0")
     stock: int = Field(0, ge=0, le=1_000_000)
@@ -204,7 +204,7 @@ async def _apply(db: AsyncSession, row: Product, body: ProductIn) -> None:
     row.name = body.name
     row.category_id = body.categoryId
     row.description = clean_html(body.description)
-    row.return_policy = body.returnPolicy
+    row.return_policy = clean_html(body.returnPolicy)
     row.price = body.price
     row.delivery_fee = body.deliveryFee
     row.stock = body.stock

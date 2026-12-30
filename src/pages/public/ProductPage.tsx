@@ -191,7 +191,7 @@ export default function ProductPage() {
               <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-950 dark:text-white">
                 <RotateCcw className="h-4 w-4" aria-hidden="true" /> Returns
               </h2>
-              <p className="mt-2 whitespace-pre-line text-sm text-ink-600 dark:text-ink-300">{product.returnPolicy}</p>
+              <RichText html={product.returnPolicy} className="mt-2 text-sm text-ink-600 dark:text-ink-300" />
             </section>
           )}
         </div>

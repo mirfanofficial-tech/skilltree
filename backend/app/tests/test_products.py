@@ -149,5 +149,10 @@ async def test_product_description_keeps_formatting_but_drops_scripts(client, db
     assert "<strong>leather</strong>" in saved and "<li>Slim</li>" in saved
     assert "script" not in saved and "javascript:" not in saved
 
+    policy = await client.post(
+        f"{BASE}/admin/products", json=product(returnPolicy="<p>7 days <em>unused</em></p><script>x</script>"), headers=admin
+    )
+    assert "<em>unused</em>" in policy.json()["returnPolicy"] and "script" not in policy.json()["returnPolicy"]
+
     long = "<p>" + "word " * 3000 + "</p>"  # longer than the old 5000-character limit
     assert (await client.post(f"{BASE}/admin/products", json=product(description=long), headers=admin)).status_code == 201
